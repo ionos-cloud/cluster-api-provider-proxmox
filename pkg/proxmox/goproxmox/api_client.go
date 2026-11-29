@@ -18,7 +18,9 @@ limitations under the License.
 package goproxmox
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"net/url"
@@ -379,6 +381,12 @@ func (c *APIClient) CloudInitStatus(ctx context.Context, vm *proxmox.VirtualMach
 		return false, errors.Wrap(err, "error waiting for agent")
 	}
 
+	exitCode, err := cloudInitExitCodeFromFiles(ctx, vm)
+	if err == nil {
+		return cloudInitRunning(exitCode, "")
+	}
+	log.FromContext(ctx).V(4).Info("cloud-init has not finished or its result files cannot be read, running cloud-init status", "reason", err.Error())
+
 	pid, err := vm.AgentExec(ctx, []string{"cloud-init", "status"}, "")
 	if err != nil {
 		return false, errors.Wrap(err, "unable to get cloud-init status")
@@ -389,14 +397,72 @@ func (c *APIClient) CloudInitStatus(ctx context.Context, vm *proxmox.VirtualMach
 		return false, errors.Wrap(err, "unable to wait for agent exec")
 	}
 
-	if status.Exited == 1 && status.ExitCode == 0 && strings.Contains(status.OutData, "running") {
+	return cloudInitRunning(status.ExitCode, status.OutData)
+}
+
+// cloudInitRunning reads the exit code and output of "cloud-init status".
+func cloudInitRunning(exitCode int, out string) (bool, error) {
+	if exitCode == 0 && strings.Contains(out, "running") {
 		return true, nil
 	}
-	if status.Exited == 1 && status.ExitCode != 0 {
+	if exitCode != 0 {
 		return false, ErrCloudInitFailed
 	}
 
 	return false, nil
+}
+
+// cloudInitStage is one stage in cloud-init's status.json.
+type cloudInitStage struct {
+	Errors            []string            `json:"errors"`
+	RecoverableErrors map[string][]string `json:"recoverable_errors"`
+}
+
+// cloudInitExitCodeFromFiles gives the exit code of "cloud-init status" once cloud-init has finished.
+func cloudInitExitCodeFromFiles(ctx context.Context, vm *proxmox.VirtualMachine) (int, error) {
+	result, err := vm.AgentFileRead(ctx, "/run/cloud-init/result.json")
+	if err != nil {
+		return 0, err
+	}
+	if !json.Valid([]byte(result.Content)) {
+		return 0, errors.New("invalid cloud-init result.json")
+	}
+
+	file, err := vm.AgentFileRead(ctx, "/run/cloud-init/status.json")
+	if err != nil {
+		return 0, err
+	}
+	var status struct {
+		V1 map[string]json.RawMessage `json:"v1"`
+	}
+	if err := json.Unmarshal([]byte(file.Content), &status); err != nil {
+		return 0, errors.Wrap(err, "invalid cloud-init status.json")
+	}
+
+	// Like cloud-init, count every stage object in v1 and skip the other keys.
+	exitCode, stages := 0, 0
+	for _, raw := range status.V1 {
+		if !bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")) {
+			continue
+		}
+		stages++
+		var stage cloudInitStage
+		if err := json.Unmarshal(raw, &stage); err != nil {
+			return 0, errors.Wrap(err, "invalid cloud-init status.json")
+		}
+		if len(stage.Errors) > 0 {
+			return 1, nil
+		}
+		if len(stage.RecoverableErrors) > 0 {
+			exitCode = 2
+		}
+	}
+
+	if stages == 0 {
+		return 0, errors.New("cloud-init status.json has no stage")
+	}
+
+	return exitCode, nil
 }
 
 // QemuAgentStatus returns the qemu-agent status of the VM.
