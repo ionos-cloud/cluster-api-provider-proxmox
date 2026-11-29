@@ -20,6 +20,8 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
+	"regexp"
 	"testing"
 
 	"github.com/go-logr/logr"
@@ -681,6 +683,9 @@ func TestProxmoxAPIClient_CloudInitStatus(t *testing.T) {
 		exited   int     // exited state
 		exitcode int     // exitcode
 		outData  string  // out-data
+		result   string  // content of result.json, empty when missing
+		status   string  // content of status.json, empty when missing
+		noExec   bool    // the command must not run
 		running  bool    // expected running state
 		err      error   // expected error
 	}{
@@ -716,6 +721,16 @@ func TestProxmoxAPIClient_CloudInitStatus(t *testing.T) {
 			outData:  "status: error\n",
 			running:  false,
 			err:      ErrCloudInitFailed,
+		},
+		{
+			name:    "cloud-init done from files",
+			node:    "pve",
+			vmid:    1111,
+			result:  cloudInitResultDone,
+			status:  cloudInitStatusFile(`[]`, `{}`),
+			noExec:  true,
+			running: false,
+			err:     nil,
 		},
 	}
 
@@ -759,8 +774,11 @@ func TestProxmoxAPIClient_CloudInitStatus(t *testing.T) {
 					},
 				))
 
+			registerCloudInitFiles(vm, test.result, test.status)
+
 			// AgentExec mock
-			httpmock.RegisterResponder(http.MethodPost, fmt.Sprintf(`=~/nodes/%s/qemu/%d/agent/exec\z`, vm.Node, vm.VMID),
+			execPattern := fmt.Sprintf(`=~/nodes/%s/qemu/%d/agent/exec\z`, vm.Node, vm.VMID)
+			httpmock.RegisterResponder(http.MethodPost, execPattern,
 				newJSONResponder(200,
 					map[string]any{
 						"pid": test.pid,
@@ -780,6 +798,93 @@ func TestProxmoxAPIClient_CloudInitStatus(t *testing.T) {
 			running, err := client.CloudInitStatus(context.Background(), vm)
 			require.Equal(t, err, test.err)
 			require.Equal(t, test.running, running)
+			if test.noExec {
+				require.Zero(t, httpmock.GetCallCountInfo()[http.MethodPost+" "+execPattern])
+			}
 		})
+	}
+}
+
+func TestProxmoxAPIClient_cloudInitExitCodeFromFiles(t *testing.T) {
+	tests := []struct {
+		name     string
+		result   string // content of result.json, empty when missing
+		status   string // content of status.json, empty when missing
+		exitCode int    // expected exit code of "cloud-init status"
+		wantErr  bool   // the files cannot answer
+	}{
+		{name: "done", result: cloudInitResultDone, status: cloudInitStatusFile(`[]`, `{}`), exitCode: 0},
+		{name: "error", result: cloudInitResultDone, status: cloudInitStatusFile(`["runcmd failed"]`, `{}`), exitCode: 1},
+		{
+			name:     "recoverable error",
+			result:   cloudInitResultDone,
+			status:   cloudInitStatusFile(`[]`, `{"WARNING": ["deprecated key"]}`),
+			exitCode: 2,
+		},
+		{
+			name:     "error in another stage",
+			result:   cloudInitResultDone,
+			status:   `{"v1": {"datasource": "x", "stage": null, "init": {"errors": ["boom"]}, "modules-final": {"errors": []}}}`,
+			exitCode: 1,
+		},
+		{name: "result.json missing", wantErr: true},
+		{name: "status.json missing", result: cloudInitResultDone, wantErr: true},
+		{name: "invalid result.json", result: `{"v1": `, wantErr: true},
+		{name: "invalid status.json", result: cloudInitResultDone, status: `{"v1": {`, wantErr: true},
+		{name: "invalid stage", result: cloudInitResultDone, status: cloudInitStatusFile(`[1]`, `{}`), wantErr: true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			client := newTestClient(t)
+
+			httpmock.RegisterResponder(http.MethodGet, `=~/nodes/pve/status`,
+				newJSONResponder(200, proxmox.Node{Name: "pve"}))
+			httpmock.RegisterResponder(http.MethodGet, `=~/nodes/pve/qemu/1111/status/current`,
+				newJSONResponder(200, proxmox.VirtualMachine{VMID: 1111, Name: "legit-worker", Node: "pve"}))
+			httpmock.RegisterResponder(http.MethodGet, `=~/nodes/pve/qemu/1111/config`,
+				newJSONResponder(200, proxmox.VirtualMachineConfig{Name: "legit-worker"}))
+
+			vm, err := client.GetVM(context.Background(), "pve", 1111)
+			require.NoError(t, err)
+
+			registerCloudInitFiles(vm, test.result, test.status)
+
+			exitCode, err := cloudInitExitCodeFromFiles(context.Background(), vm)
+			if test.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, test.exitCode, exitCode)
+		})
+	}
+}
+
+const cloudInitResultDone = `{"v1": {"datasource": "DataSourceNoCloud", "errors": []}}`
+
+// cloudInitStatusFile is a finished status.json whose modules-final stage holds the given errors.
+func cloudInitStatusFile(errors, recoverableErrors string) string {
+	return `{"v1": {"datasource": "DataSourceNoCloud", "stage": null, "modules-final": {"errors": ` + errors +
+		`, "recoverable_errors": ` + recoverableErrors + `, "start": 9.1, "finished": 9.8}}}`
+}
+
+// cloudInitFilePattern matches the guest agent's file-read of a file in /run/cloud-init.
+func cloudInitFilePattern(vm *proxmox.VirtualMachine, name string) string {
+	file := regexp.QuoteMeta(url.QueryEscape("/run/cloud-init/" + name))
+	return fmt.Sprintf(`=~/nodes/%s/qemu/%d/agent/file-read\?file=%s\z`, vm.Node, vm.VMID, file)
+}
+
+// registerCloudInitFiles mocks cloud-init's result files, with the PVE error for a missing one.
+func registerCloudInitFiles(vm *proxmox.VirtualMachine, result, status string) {
+	for name, content := range map[string]string{"result.json": result, "status.json": status} {
+		if content == "" {
+			httpmock.RegisterResponder(http.MethodGet, cloudInitFilePattern(vm, name),
+				httpmock.NewStringResponder(http.StatusInternalServerError, `{"data":null,"message":"Agent error: `+
+					`failed to open file '/run/cloud-init/`+name+`' (mode: 'r'): No such file or directory\n"}`))
+			continue
+		}
+		httpmock.RegisterResponder(http.MethodGet, cloudInitFilePattern(vm, name),
+			newJSONResponder(200, proxmox.AgentFileRead{Content: content}))
 	}
 }
