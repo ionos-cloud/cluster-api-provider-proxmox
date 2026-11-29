@@ -831,6 +831,8 @@ func TestProxmoxAPIClient_cloudInitExitCodeFromFiles(t *testing.T) {
 		{name: "status.json missing", result: cloudInitResultDone, wantErr: true},
 		{name: "invalid result.json", result: `{"v1": `, wantErr: true},
 		{name: "invalid status.json", result: cloudInitResultDone, status: `{"v1": {`, wantErr: true},
+		{name: "empty status.json", result: cloudInitResultDone, status: `{}`, wantErr: true},
+		{name: "null v1", result: cloudInitResultDone, status: `{"v1": null}`, wantErr: true},
 		{name: "invalid stage", result: cloudInitResultDone, status: cloudInitStatusFile(`[1]`, `{}`), wantErr: true},
 	}
 

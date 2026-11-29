@@ -440,11 +440,12 @@ func cloudInitExitCodeFromFiles(ctx context.Context, vm *proxmox.VirtualMachine)
 	}
 
 	// Like cloud-init, count every stage object in v1 and skip the other keys.
-	exitCode := 0
+	exitCode, stages := 0, 0
 	for _, raw := range status.V1 {
 		if !bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")) {
 			continue
 		}
+		stages++
 		var stage cloudInitStage
 		if err := json.Unmarshal(raw, &stage); err != nil {
 			return 0, errors.Wrap(err, "invalid cloud-init status.json")
@@ -455,6 +456,10 @@ func cloudInitExitCodeFromFiles(ctx context.Context, vm *proxmox.VirtualMachine)
 		if len(stage.RecoverableErrors) > 0 {
 			exitCode = 2
 		}
+	}
+
+	if stages == 0 {
+		return 0, errors.New("cloud-init status.json has no stage")
 	}
 
 	return exitCode, nil
