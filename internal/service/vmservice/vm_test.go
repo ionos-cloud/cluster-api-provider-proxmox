@@ -248,6 +248,8 @@ func TestEnsureVirtualMachine_CreateVM_FullOptions_TemplateSelector_VMTemplateNo
 	cond := conditions.Get(machineScope.ProxmoxMachine, infrav1.ProxmoxMachineVirtualMachineProvisionedCondition)
 	require.NotNil(t, cond)
 	require.Equal(t, metav1.ConditionFalse, cond.Status)
+	require.Equal(t, infrav1.ProxmoxMachineVirtualMachineProvisionedCloningFailedReason, cond.Reason)
+	require.False(t, machineScope.HasFailed())
 }
 
 func TestEnsureVirtualMachine_CreateVM_SelectNode(t *testing.T) {
