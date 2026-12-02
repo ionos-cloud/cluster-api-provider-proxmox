@@ -560,11 +560,15 @@ func createVM(ctx context.Context, scope *scope.MachineScope) (proxmox.VMCloneRe
 		options.Node, templateID, err = scope.InfraCluster.ProxmoxClient.FindVMTemplateByTags(ctx, templateSelectorTags, templateMatchPolicy)
 
 		if err != nil {
+			// Not terminal: the template set changes while templates are published (tags move from an old to a new
+			// template, /cluster/resources trails by seconds), so "no template" or "more than one" is usually transient.
+			// CloningFailed is retried with backoff; a template that is really missing keeps the machine waiting with
+			// this message instead of failing it for good.
 			if errors.Is(err, goproxmox.ErrTemplateNotFound) {
 				conditions.Set(scope.ProxmoxMachine, metav1.Condition{
 					Type:    infrav1.ProxmoxMachineVirtualMachineProvisionedCondition,
 					Status:  metav1.ConditionFalse,
-					Reason:  infrav1.ProxmoxMachineVirtualMachineProvisionedVMProvisionFailedReason,
+					Reason:  infrav1.ProxmoxMachineVirtualMachineProvisionedCloningFailedReason,
 					Message: err.Error(),
 				})
 			}
