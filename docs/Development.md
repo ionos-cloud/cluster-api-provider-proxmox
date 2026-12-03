@@ -7,6 +7,7 @@ Table of contents
 
 * [About CAPMOX](#about-capmox)
 * [CAPMOX Dependencies](#capmox-dependencies)
+    * [Dev container](#dev-container)
 * [Getting Started](#getting-started)
     * [Proxmox VE API Token](#promox-api-token)
 * [Setting up a development environment](#how-to-setup-a-development-environment)
@@ -45,6 +46,10 @@ Our Makefile will set up the following dependencies automatically:
 - [kustomize](https://cluster-api.sigs.k8s.io/tasks/using-kustomize)
 - [controller-gen](https://book.kubebuilder.io/reference/controller-gen)
 - [setup-envtest](https://pkg.go.dev/sigs.k8s.io/controller-runtime/tools/setup-envtest)
+
+### Dev container
+
+The repository ships a [dev container](https://containers.dev/) definition in `.devcontainer/`. It provides git, make, Go and Docker, which is enough for `make build`, `make test`, `make lint`, `make verify` and `make e2e-image`. Tilt, kubectl and clusterctl are not included; install them in the container if you want to run `make tilt-up`.
 
 ## Getting Started
 You’ll need a Kubernetes cluster to run against. You can use [kind](https://sigs.k8s.io/kind) to get a local cluster for testing or run against a remote cluster.
