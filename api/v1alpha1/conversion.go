@@ -399,11 +399,11 @@ func Convert_v1alpha1_RouteSpec_To_v1alpha2_RouteSpec(in *RouteSpec, out *v1alph
 	}
 
 	if in.Metric > 0 {
-		out.Metric = new(int32(in.Metric))
+		out.Metric = new(int64(in.Metric))
 	}
 
 	if in.Table > 0 {
-		out.Table = new(int32(in.Table))
+		out.Table = new(int64(in.Table))
 	}
 	return nil
 }

@@ -24,6 +24,7 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	. "github.com/ionos-cloud/cluster-api-provider-proxmox/pkg/consts"
@@ -369,6 +370,76 @@ var _ = Describe("ProxmoxMachine Test", func() {
 			}
 
 			Expect(k8sClient.Create(context.Background(), dm)).Should(MatchError(ContainSubstring("Cowardly refusing to insert FIB rule matching kernel rules")))
+		})
+
+		It("Should allow routing table IDs, metrics and priorities up to the uint32 maximum", func() {
+			const maxUint32 = uint32(4294967295)
+			dm := defaultMachine()
+			dm.Spec.Network = &NetworkSpec{
+				VirtualNetworkDevices: VirtualNetworkDevices{
+					VRFs: []VRFDevice{{
+						Name:  "vrf-blue",
+						Table: maxUint32,
+						Routing: Routing{
+							Routes: []RouteSpec{{
+								To:     "10.0.0.0/24",
+								Via:    "10.0.0.1",
+								Metric: maxUint32,
+								Table:  maxUint32,
+							}},
+							RoutingPolicy: []RoutingPolicySpec{{
+								From:     "10.0.0.0/24",
+								Table:    new(maxUint32),
+								Priority: maxUint32,
+							}},
+						},
+					}},
+				},
+			}
+
+			Expect(k8sClient.Create(context.Background(), dm)).To(Succeed())
+
+			got := &ProxmoxMachine{}
+			Expect(k8sClient.Get(context.Background(), client.ObjectKeyFromObject(dm), got)).To(Succeed())
+			vrf := got.Spec.Network.VRFs[0]
+			Expect(vrf.Table).To(Equal(maxUint32))
+			Expect(vrf.Routes[0].Metric).To(Equal(maxUint32))
+			Expect(vrf.Routes[0].Table).To(Equal(maxUint32))
+			Expect(vrf.RoutingPolicy[0].Table).To(HaveValue(Equal(maxUint32)))
+			Expect(vrf.RoutingPolicy[0].Priority).To(Equal(maxUint32))
+		})
+
+		It("Should not allow routing table IDs and metrics outside the uint32 range", func() {
+			dm := defaultMachine()
+			dm.Spec.Network = &NetworkSpec{
+				VirtualNetworkDevices: VirtualNetworkDevices{
+					VRFs: []VRFDevice{{
+						Name:  "vrf-blue",
+						Table: 100,
+						Routing: Routing{
+							Routes:        []RouteSpec{{To: "10.0.0.0/24", Via: "10.0.0.1"}},
+							RoutingPolicy: []RoutingPolicySpec{{From: "10.0.0.0/24"}},
+						},
+					}},
+				},
+			}
+			Expect(k8sClient.Create(context.Background(), dm)).To(Succeed())
+
+			// The Go fields are uint32 and cannot hold these values, so they are sent as raw JSON patches.
+			paths := []string{
+				"/spec/network/vrfs/0/routes/0/metric",
+				"/spec/network/vrfs/0/routes/0/table",
+				"/spec/network/vrfs/0/routingPolicy/0/table",
+			}
+			for _, path := range paths {
+				tooLarge := `[{"op": "add", "path": "` + path + `", "value": 4294967296}]`
+				err := k8sClient.Patch(context.Background(), dm, client.RawPatch(types.JSONPatchType, []byte(tooLarge)))
+				Expect(err).Should(MatchError(ContainSubstring("should be less than or equal to 4294967295")), path)
+
+				negative := `[{"op": "add", "path": "` + path + `", "value": -1}]`
+				err = k8sClient.Patch(context.Background(), dm, client.RawPatch(types.JSONPatchType, []byte(negative)))
+				Expect(err).Should(MatchError(ContainSubstring("should be greater than or equal to 0")), path)
+			}
 		})
 
 		It("Should not allow machine with network device vlan equal to 0", func() {

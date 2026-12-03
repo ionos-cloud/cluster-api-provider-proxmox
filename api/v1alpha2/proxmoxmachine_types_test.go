@@ -341,6 +341,69 @@ var _ = Describe("ProxmoxMachine Test", func() {
 			Expect(k8sClient.Create(context.Background(), dm)).Should(MatchError(ContainSubstring("Cowardly refusing to insert FIB rule matching kernel rules")))
 		})
 
+		It("Should allow routing table IDs and metrics above the int32 range up to the uint32 maximum", func() {
+			for _, v := range []int64{2147483648, 4294967295} {
+				dm := vrfRoutingMachine()
+				vrf := &dm.Spec.Network.VRFs[0]
+				vrf.Table = v
+				vrf.Routes[0].Metric = new(v)
+				vrf.Routes[0].Table = new(v)
+				vrf.RoutingPolicy[0].Table = new(v)
+
+				Expect(k8sClient.Create(context.Background(), dm)).To(Succeed(), "value %d", v)
+
+				got := &ProxmoxMachine{}
+				Expect(k8sClient.Get(context.Background(), client.ObjectKeyFromObject(dm), got)).To(Succeed())
+				gotVRF := got.Spec.Network.VRFs[0]
+				Expect(gotVRF.Table).To(Equal(v))
+				Expect(gotVRF.Routes[0].Metric).To(HaveValue(Equal(v)))
+				Expect(gotVRF.Routes[0].Table).To(HaveValue(Equal(v)))
+				Expect(gotVRF.RoutingPolicy[0].Table).To(HaveValue(Equal(v)))
+
+				Expect(k8sClient.Delete(context.Background(), dm)).To(Succeed())
+			}
+		})
+
+		It("Should not allow routing table IDs and metrics outside the uint32 range", func() {
+			fields := map[string]struct {
+				set     func(*VRFDevice, int64)
+				minimum string
+			}{
+				"vrfs[0].table": {
+					set:     func(vrf *VRFDevice, v int64) { vrf.Table = v },
+					minimum: "1",
+				},
+				"vrfs[0].routes[0].metric": {
+					set:     func(vrf *VRFDevice, v int64) { vrf.Routes[0].Metric = new(v) },
+					minimum: "0",
+				},
+				"vrfs[0].routes[0].table": {
+					set:     func(vrf *VRFDevice, v int64) { vrf.Routes[0].Table = new(v) },
+					minimum: "0",
+				},
+				"vrfs[0].routingPolicy[0].table": {
+					set:     func(vrf *VRFDevice, v int64) { vrf.RoutingPolicy[0].Table = new(v) },
+					minimum: "0",
+				},
+			}
+
+			for path, field := range fields {
+				dm := vrfRoutingMachine()
+				field.set(&dm.Spec.Network.VRFs[0], -1)
+				Expect(k8sClient.Create(context.Background(), dm)).Should(MatchError(And(
+					ContainSubstring(path),
+					ContainSubstring("should be greater than or equal to "+field.minimum),
+				)), path)
+
+				dm = vrfRoutingMachine()
+				field.set(&dm.Spec.Network.VRFs[0], 4294967296)
+				Expect(k8sClient.Create(context.Background(), dm)).Should(MatchError(And(
+					ContainSubstring(path),
+					ContainSubstring("should be less than or equal to 4294967295"),
+				)), path)
+			}
+		})
+
 		It("Should not allow machine with network device vlan equal to 0", func() {
 			dm := defaultMachine()
 			dm.Spec.Network = &NetworkSpec{
@@ -506,3 +569,28 @@ var _ = Describe("ProxmoxMachine Test", func() {
 		})
 	})
 })
+
+// vrfRoutingMachine returns defaultMachine with a VRF holding one route and one
+// routing policy, all with valid table IDs and metrics.
+func vrfRoutingMachine() *ProxmoxMachine {
+	dm := defaultMachine()
+	dm.Spec.Network = &NetworkSpec{
+		NetworkDevices: []NetworkDevice{{}},
+		VirtualNetworkDevices: VirtualNetworkDevices{
+			VRFs: []VRFDevice{{
+				Name:  "vrf-blue",
+				Table: 100,
+				Routing: Routing{
+					Routes: []RouteSpec{{
+						To:  new("10.0.0.0/24"),
+						Via: new("10.0.0.1"),
+					}},
+					RoutingPolicy: []RoutingPolicySpec{{
+						From: new("10.0.0.0/24"),
+					}},
+				},
+			}},
+		},
+	}
+	return dm
+}

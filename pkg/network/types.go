@@ -53,7 +53,7 @@ type ConfigData struct {
 	// pointers would introduce reference cycles that do not roundtrip through
 	// JSON, and would make the type awkward to construct in tests.
 	Children []string
-	Table    *int32 // linux routing table number for VRF.
+	Table    *int64 // linux routing table number for VRF.
 	Routes   []RoutingData
 	FIBRules []FIBRuleData // Forwarding information block for routing.
 	LinkMTU  infrav1.MTU   // linux network device MTU.
@@ -74,9 +74,9 @@ type IPConfig struct {
 // to check for a 'zero address'.
 type RoutingData struct {
 	To     netip.Prefix
-	Table  *int32
+	Table  *int64
 	Via    netip.Addr
-	Metric *int32
+	Metric *int64
 }
 
 // FIBRuleData stores a single Linux FIB (forwarding information base) rule.
@@ -85,7 +85,7 @@ type RoutingData struct {
 // Use To.IsValid()/From.IsValid() to check for a 'zero address'.
 type FIBRuleData struct {
 	To       netip.Prefix
-	Table    *int32
+	Table    *int64
 	From     netip.Prefix
 	Priority *int64
 }

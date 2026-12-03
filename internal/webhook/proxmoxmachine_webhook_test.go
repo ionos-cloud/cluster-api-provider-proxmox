@@ -82,7 +82,7 @@ var _ = Describe("Controller Test", func() {
 			machine := validProxmoxMachine("route-placeholder-no-via")
 			machine.Spec.Network.NetworkDevices[0].InterfaceConfig.Routing.Routes = []infrav1.RouteSpec{{
 				To:    new("default"),
-				Table: new(int32(100)),
+				Table: new(int64(100)),
 			}}
 			g.Expect(k8sClient.Create(testEnv.GetContext(), &machine)).To(MatchError(ContainSubstring("is6 must be set")))
 		})
@@ -109,7 +109,7 @@ var _ = Describe("Controller Test", func() {
 			machine := validProxmoxMachine("rule-placeholder-no-is6")
 			machine.Spec.Network.NetworkDevices[0].InterfaceConfig.Routing.RoutingPolicy = []infrav1.RoutingPolicySpec{{
 				From:  new("all"),
-				Table: new(int32(100)),
+				Table: new(int64(100)),
 			}}
 			g.Expect(k8sClient.Create(testEnv.GetContext(), &machine)).To(MatchError(ContainSubstring("is6 must be set")))
 		})
@@ -119,7 +119,7 @@ var _ = Describe("Controller Test", func() {
 			machine.Spec.Network.NetworkDevices[0].InterfaceConfig.Routing.RoutingPolicy = []infrav1.RoutingPolicySpec{{
 				To:    new("all"),
 				From:  new("192.168.1.0/24"),
-				Table: new(int32(100)),
+				Table: new(int64(100)),
 			}}
 			g.Expect(k8sClient.Create(testEnv.GetContext(), &machine)).To(Succeed())
 		})
@@ -298,7 +298,7 @@ func validProxmoxMachine(name string) infrav1.ProxmoxMachine {
 						}},
 						Routing: infrav1.Routing{
 							RoutingPolicy: []infrav1.RoutingPolicySpec{{
-								Table: new(int32(665)),
+								Table: new(int64(665)),
 							}},
 						},
 					},
@@ -309,7 +309,7 @@ func validProxmoxMachine(name string) infrav1.ProxmoxMachine {
 						Name:  "vrf-green",
 						Routing: infrav1.Routing{
 							RoutingPolicy: []infrav1.RoutingPolicySpec{{
-								Table: new(int32(665)),
+								Table: new(int64(665)),
 							}},
 						}},
 					},

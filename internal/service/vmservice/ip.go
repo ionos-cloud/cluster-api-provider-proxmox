@@ -195,31 +195,27 @@ func setVMIPAddressTag(ctx context.Context, machineScope *scope.MachineScope, ip
 	return requeue, nil
 }
 
-func findIPAddressGatewayMetric(ctx context.Context, machineScope *scope.MachineScope, ipAddress *ipamv1.IPAddress) (*int32, error) {
+func findIPAddressGatewayMetric(ctx context.Context, machineScope *scope.MachineScope, ipAddress *ipamv1.IPAddress) (*int64, error) {
 	annotations, err := machineScope.IPAMHelper.GetIPPoolAnnotations(ctx, ipAddress)
 	if err != nil {
 		return nil, err
 	}
-	var rv *int32
-
-	// Remove this codepath with the next api change (field has moved to infrav1.ProxmoxGatewayMetricAnnotation).
-	if s, exists := annotations["metric"]; exists && len(s) > 0 {
-		metric, err := strconv.ParseInt(s, 0, 32)
-		if err != nil {
-			return nil, err
-		}
-		rv = new(int32(metric))
+	// The current annotation takes precedence; the legacy one is not parsed at all
+	// when the current one is set, so an invalid legacy value cannot block it.
+	s := annotations[infrav1.ProxmoxGatewayMetricAnnotation]
+	if s == "" {
+		// Remove this fallback with the next api change (field has moved to infrav1.ProxmoxGatewayMetricAnnotation).
+		s = annotations["metric"]
+	}
+	if s == "" {
+		return nil, nil
 	}
 
-	if s, exists := annotations[infrav1.ProxmoxGatewayMetricAnnotation]; exists && len(s) > 0 {
-		metric, err := strconv.ParseInt(s, 0, 32)
-		if err != nil {
-			return nil, err
-		}
-		rv = new(int32(metric))
+	metric, err := strconv.ParseUint(s, 0, 32)
+	if err != nil {
+		return nil, err
 	}
-
-	return rv, nil
+	return new(int64(metric)), nil
 }
 
 func handleIPAddresses(ctx context.Context, machineScope *scope.MachineScope, ipClaimDef ipam.IPClaimDef) ([]ipamv1.IPAddress, error) {

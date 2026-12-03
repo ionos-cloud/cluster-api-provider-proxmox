@@ -84,7 +84,7 @@ func (n *Network) Validate() error {
 		This holds for both systemd-networkd and netplan for a simple
 		reason: systemd-networkd is the default backend for netplan.
 		*/
-		var deviceTable *int32
+		var deviceTable *int64
 		switch {
 		case d.Type == TypeVRF:
 			deviceTable = d.Table
@@ -118,7 +118,7 @@ func (n *Network) Validate() error {
 	return nil
 }
 
-func validateRoutes(routes []RoutingData, deviceTable *int32, hasGateway *bool, routeCollisionMap map[string]struct{}) error {
+func validateRoutes(routes []RoutingData, deviceTable *int64, hasGateway *bool, routeCollisionMap map[string]struct{}) error {
 	// No support for blackhole, etc.pp. Add iff you require this.
 	for _, route := range routes {
 		if !route.To.IsValid() {
