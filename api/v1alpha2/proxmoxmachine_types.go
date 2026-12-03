@@ -360,11 +360,14 @@ type RouteSpec struct {
 	Via *string `json:"via,omitempty"`
 	// metric is the priority of the route in the routing table.
 	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=4294967295
 	// +optional
-	Metric *int32 `json:"metric,omitempty"`
+	Metric *int64 `json:"metric,omitempty"`
 	// table is the routing table used for this route.
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=4294967295
 	// +optional
-	Table *int32 `json:"table,omitempty"`
+	Table *int64 `json:"table,omitempty"`
 
 	// is6 defines if a RouteSpec is IPv6.
 	// It is only required to disambiguate a 'default'|'all' placeholder 'to'
@@ -384,8 +387,10 @@ type RoutingPolicySpec struct {
 	From *string `json:"from,omitempty"`
 
 	// table is the routing table ID.
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=4294967295
 	// +optional
-	Table *int32 `json:"table,omitempty"`
+	Table *int64 `json:"table,omitempty"`
 
 	// priority is the position in the ip rule FIB table.
 	// +kubebuilder:validation:Maximum=4294967295
@@ -418,7 +423,7 @@ type VRFDevice struct {
 	// +kubebuilder:validation:Maximum=4294967295
 	// +kubebuilder:validation:XValidation:message="Cowardly refusing to insert l3mdev rules into kernel tables",rule="(self > 0 && self < 254) || (self > 255)"
 	// +required
-	Table int32 `json:"table,omitempty"`
+	Table int64 `json:"table,omitempty"`
 
 	// Routing is the common spec of routes and routing policies to all interfaces and VRFs.
 	Routing `json:",inline"`

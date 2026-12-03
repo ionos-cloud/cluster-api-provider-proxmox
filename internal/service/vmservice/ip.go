@@ -195,28 +195,28 @@ func setVMIPAddressTag(ctx context.Context, machineScope *scope.MachineScope, ip
 	return requeue, nil
 }
 
-func findIPAddressGatewayMetric(ctx context.Context, machineScope *scope.MachineScope, ipAddress *ipamv1.IPAddress) (*int32, error) {
+func findIPAddressGatewayMetric(ctx context.Context, machineScope *scope.MachineScope, ipAddress *ipamv1.IPAddress) (*int64, error) {
 	annotations, err := machineScope.IPAMHelper.GetIPPoolAnnotations(ctx, ipAddress)
 	if err != nil {
 		return nil, err
 	}
-	var rv *int32
+	var rv *int64
 
 	// Remove this codepath with the next api change (field has moved to infrav1.ProxmoxGatewayMetricAnnotation).
 	if s, exists := annotations["metric"]; exists && len(s) > 0 {
-		metric, err := strconv.ParseInt(s, 0, 32)
+		metric, err := strconv.ParseUint(s, 0, 32)
 		if err != nil {
 			return nil, err
 		}
-		rv = new(int32(metric))
+		rv = new(int64(metric))
 	}
 
 	if s, exists := annotations[infrav1.ProxmoxGatewayMetricAnnotation]; exists && len(s) > 0 {
-		metric, err := strconv.ParseInt(s, 0, 32)
+		metric, err := strconv.ParseUint(s, 0, 32)
 		if err != nil {
 			return nil, err
 		}
-		rv = new(int32(metric))
+		rv = new(int64(metric))
 	}
 
 	return rv, nil

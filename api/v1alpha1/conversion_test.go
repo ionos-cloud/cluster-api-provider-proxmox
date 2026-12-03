@@ -77,6 +77,8 @@ func ProxmoxMachineFuzzFuncs(_ runtimeserializer.CodecFactory) []any {
 		hubProxmoxMachineSpec,
 		hubProxmoxMachineStatus,
 		hubRoutingPolicySpec,
+		hubRouteSpec,
+		hubVRFDevice,
 		spokeProxmoxMachineSpec,
 		spokeProxmoxMachineStatus,
 	}
@@ -204,6 +206,9 @@ func ProxmoxMachineTemplateFuzzFuncs(_ runtimeserializer.CodecFactory) []any {
 		fuzzObjectMeta,
 		hubProxmoxMachineSpec,
 		spokeProxmoxMachineSpec,
+		hubRoutingPolicySpec,
+		hubRouteSpec,
+		hubVRFDevice,
 	}
 }
 
@@ -458,6 +463,31 @@ func hubRoutingPolicySpec(in *v1alpha2.RoutingPolicySpec, c randfill.Continue) {
 	if in.Priority != nil && *in.Priority < 0 {
 		in.Priority = nil
 	}
+	// v1alpha1 uses uint32; the CRD bounds the int64 hub field accordingly.
+	in.Table = toUint32Range(in.Table)
+}
+
+// hubRouteSpec normalizes the int64 hub fields to the uint32 range of v1alpha1,
+// as enforced by the CRD's Minimum/Maximum validation.
+func hubRouteSpec(in *v1alpha2.RouteSpec, c randfill.Continue) {
+	c.FillNoCustom(in)
+	in.Metric = toUint32Range(in.Metric)
+	in.Table = toUint32Range(in.Table)
+}
+
+// hubVRFDevice normalizes the int64 hub table to the uint32 range of v1alpha1.
+func hubVRFDevice(in *v1alpha2.VRFDevice, c randfill.Continue) {
+	c.FillNoCustom(in)
+	in.Table = int64(uint32(in.Table))
+}
+
+// toUint32Range maps a fuzzed int64 into [0, 4294967295]. Zero maps to nil,
+// because v1alpha1 cannot distinguish an unset field from an explicit 0.
+func toUint32Range(v *int64) *int64 {
+	if v == nil || uint32(*v) == 0 {
+		return nil
+	}
+	return new(int64(uint32(*v)))
 }
 
 // fuzzObjectMeta normalizes ObjectMeta for conversion fuzzing.
