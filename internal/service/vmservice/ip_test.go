@@ -701,3 +701,80 @@ func TestReconcileIPAddresses_MachineIPPoolRef(t *testing.T) {
 
 	requireConditionIsFalse(t, machineScope.ProxmoxMachine, infrav1.ProxmoxMachineVirtualMachineProvisionedCondition)
 }
+
+// TestFindIPAddressGatewayMetric checks that both gateway metric annotation keys
+// accept the full uint32 range and reject values outside it.
+func TestFindIPAddressGatewayMetric(t *testing.T) {
+	const legacyKey = "metric"
+	const currentKey = infrav1.ProxmoxGatewayMetricAnnotation
+
+	cases := []struct {
+		name   string
+		key    string
+		value  string
+		expect *int64
+		err    bool
+	}{
+		// legacy key
+		{name: "legacy above int32", key: legacyKey, value: "2147483648", expect: new(int64(2147483648))},
+		{name: "legacy uint32 max", key: legacyKey, value: "4294967295", expect: new(int64(4294967295))},
+		{name: "legacy negative", key: legacyKey, value: "-1", err: true},
+		{name: "legacy above uint32", key: legacyKey, value: "4294967296", err: true},
+
+		// current key
+		{name: "current above int32", key: currentKey, value: "2147483648", expect: new(int64(2147483648))},
+		{name: "current uint32 max", key: currentKey, value: "4294967295", expect: new(int64(4294967295))},
+		{name: "current negative", key: currentKey, value: "-1", err: true},
+		{name: "current above uint32", key: currentKey, value: "4294967296", err: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := findGatewayMetricForPoolAnnotations(t, map[string]string{tc.key: tc.value})
+			if tc.err {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.expect, got)
+		})
+	}
+}
+
+// TestFindIPAddressGatewayMetric_CurrentKeyTakesPrecedence checks that the current
+// annotation key wins over the legacy one when both are set.
+func TestFindIPAddressGatewayMetric_CurrentKeyTakesPrecedence(t *testing.T) {
+	got, err := findGatewayMetricForPoolAnnotations(t, map[string]string{
+		"metric":                               "100",
+		infrav1.ProxmoxGatewayMetricAnnotation: "4294967295",
+	})
+	require.NoError(t, err)
+	require.Equal(t, new(int64(4294967295)), got)
+}
+
+// findGatewayMetricForPoolAnnotations creates an InClusterIPPool with the given annotations
+// and returns the gateway metric found for an IPAddress from that pool.
+func findGatewayMetricForPoolAnnotations(t *testing.T, annotations map[string]string) (*int64, error) {
+	machineScope, _, kubeClient := setupReconcilerTest(t)
+
+	pool := &ipamicv1.InClusterIPPool{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        "metric-pool",
+			Namespace:   machineScope.Namespace(),
+			Annotations: annotations,
+		},
+	}
+	require.NoError(t, kubeClient.Create(context.Background(), pool))
+
+	ipAddress := &ipamv1.IPAddress{
+		Spec: ipamv1.IPAddressSpec{
+			PoolRef: ipamv1.IPPoolReference{
+				APIGroup: ipamicv1.GroupVersion.Group,
+				Kind:     InClusterIPPool,
+				Name:     pool.Name,
+			},
+		},
+	}
+
+	return findIPAddressGatewayMetric(context.Background(), machineScope, ipAddress)
+}

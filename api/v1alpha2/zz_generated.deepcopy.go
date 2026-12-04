@@ -959,12 +959,12 @@ func (in *RouteSpec) DeepCopyInto(out *RouteSpec) {
 	}
 	if in.Metric != nil {
 		in, out := &in.Metric, &out.Metric
-		*out = new(int32)
+		*out = new(int64)
 		**out = **in
 	}
 	if in.Table != nil {
 		in, out := &in.Table, &out.Table
-		*out = new(int32)
+		*out = new(int64)
 		**out = **in
 	}
 	if in.Is6 != nil {
@@ -1028,7 +1028,7 @@ func (in *RoutingPolicySpec) DeepCopyInto(out *RoutingPolicySpec) {
 	}
 	if in.Table != nil {
 		in, out := &in.Table, &out.Table
-		*out = new(int32)
+		*out = new(int64)
 		**out = **in
 	}
 	if in.Priority != nil {

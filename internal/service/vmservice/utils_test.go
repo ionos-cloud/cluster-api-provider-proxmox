@@ -433,8 +433,8 @@ func TestParseVia(t *testing.T) {
 }
 
 func TestToRoutingData(t *testing.T) {
-	table100 := new(int32(100))
-	metric50 := new(int32(50))
+	table100 := new(int64(100))
+	metric50 := new(int64(50))
 
 	cases := []struct {
 		name   string
@@ -554,7 +554,7 @@ func TestToRoutingData(t *testing.T) {
 }
 
 func TestToFIBRuleData(t *testing.T) {
-	table500 := new(int32(500))
+	table500 := new(int64(500))
 	prio100 := new(int64(100))
 
 	cases := []struct {
