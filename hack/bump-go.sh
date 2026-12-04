@@ -4,6 +4,7 @@
 #   - Dockerfile
 #   - .golangci-kal.yml (run.go)
 #   - .github/workflows/test.yml (pinned Go container image)
+#   - .devcontainer/devcontainer.json (Go feature version)
 #
 # Usage:   ./hack/bump-go.sh <new-version> [<digest>]
 # Example: ./hack/bump-go.sh 1.26.0
@@ -32,5 +33,6 @@ gomod_set_go "${NEW}"
 dockerfile_set_go "${NEW_MINOR}"
 golangcikal_set_go "${NEW_MINOR}"
 testworkflow_set_go_image "${NEW}" "${DIGEST}"
+devcontainer_set_go "${NEW}"
 
 gomod_tidy

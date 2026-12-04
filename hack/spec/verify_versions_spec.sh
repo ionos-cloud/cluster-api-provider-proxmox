@@ -26,6 +26,14 @@ Describe 'verify-versions.sh'
     The error should include '.golangci-kal.yml'
   End
 
+  It 'detects Go version mismatch in .devcontainer/devcontainer.json'
+    devcontainer_set_go '1.25.9' >/dev/null
+    When run script ../verify-versions.sh
+    The status should be failure
+    The error should include 'Go version mismatch'
+    The error should include '.devcontainer/devcontainer.json'
+  End
+
   It 'detects Go version mismatch in the test workflow pinned image tag'
     testworkflow_set_go_image '1.25.9' >/dev/null
     When run script ../verify-versions.sh

@@ -254,6 +254,20 @@ golangcikal_get_go() {
     return
 }
 
+# DEVCONTAINER_FILE pins the Go toolchain installed in the dev container, on
+# the line marked with a "// hack/bump-go.sh" comment.
+DEVCONTAINER_FILE="${REPO_ROOT}/.devcontainer/devcontainer.json"
+
+# devcontainer_get_go returns the full Go version from the marked line of
+# devcontainer.json (e.g. "1.26.4"). Returns empty string if the file does
+# not exist.
+devcontainer_get_go() {
+    if [[ -f "${DEVCONTAINER_FILE}" ]]; then
+        awk -F'"' '/\/\/ hack\/bump-go\.sh/{print $4; exit}' "${DEVCONTAINER_FILE}"
+    fi
+    return
+}
+
 # TEST_WORKFLOW_FILE pins the Go container image used by the test-go job.
 TEST_WORKFLOW_FILE="${REPO_ROOT}/.github/workflows/test.yml"
 
@@ -339,6 +353,17 @@ golangcikal_set_go() {
         if yqsi ".run.go = \"${new}\" | .run.go style=\"double\"" "${f}"; then
             echo ".golangci-kal.yml: Updated Go ${old} to ${new}"
         fi
+    fi
+    return
+}
+
+# devcontainer_set_go updates the Go version on the marked line of devcontainer.json.
+devcontainer_set_go() {
+    local new="$1" old
+    if [[ ! -f "${DEVCONTAINER_FILE}" ]]; then return; fi
+    old=$(devcontainer_get_go)
+    if sedi "/\/\/ hack\/bump-go\.sh/ s/\"${old}\"/\"${new}\"/" "${DEVCONTAINER_FILE}"; then
+        echo ".devcontainer/devcontainer.json: Updated Go ${old} to ${new}"
     fi
     return
 }

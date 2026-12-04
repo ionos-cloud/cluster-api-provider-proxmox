@@ -52,6 +52,43 @@ Describe 'helpers.sh — file version functions'
     End
   End
 
+  Describe 'devcontainer_get_go'
+    It 'returns the full Go version from devcontainer.json'
+      When call devcontainer_get_go
+      The output should equal '1.25.0'
+    End
+  End
+
+  Describe 'devcontainer_set_go'
+    It 'updates the dev container Go version'
+      When call devcontainer_set_go '1.26.0'
+      The output should include 'Updated Go 1.25.0 to 1.26.0'
+    End
+
+    It 'writes the new version to the file'
+      devcontainer_set_go '1.26.0' >/dev/null
+      When call devcontainer_get_go
+      The output should equal '1.26.0'
+    End
+
+    It 'keeps the other feature options'
+      devcontainer_set_go '1.26.0' >/dev/null
+      When call cat "${DEVCONTAINER_FILE}"
+      The output should include '"installGoTools": false'
+    End
+
+    It 'leaves unmarked version options alone'
+      devcontainer_set_go '1.26.0' >/dev/null
+      When call grep -c '"version": "1.25.0"' "${DEVCONTAINER_FILE}"
+      The output should equal '1'
+    End
+
+    It 'stays silent when the version is unchanged'
+      When call devcontainer_set_go '1.25.0'
+      The output should equal ''
+    End
+  End
+
   Describe 'testworkflow_get_go_minor'
     It 'returns the Go major.minor of the active matrix entry'
       When call testworkflow_get_go_minor

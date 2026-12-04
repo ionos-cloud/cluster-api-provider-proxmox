@@ -49,6 +49,13 @@ if [[ "${TESTWORKFLOW_GO_MINOR}" == "${GO_VERSION_MINOR}" ]]; then
     fi
 fi
 
+# The dev container installs the exact go.mod version.
+
+DEVCONTAINER_GO_VERSION=$(devcontainer_get_go)
+if [[ -n "${DEVCONTAINER_GO_VERSION}" && "${DEVCONTAINER_GO_VERSION}" != "${GO_VERSION_ROOT}" ]]; then
+    fail "Go version mismatch: go.mod has '${GO_VERSION_ROOT}', .devcontainer/devcontainer.json has '${DEVCONTAINER_GO_VERSION}'"
+fi
+
 # ---- golangci-lint version ----
 # The golangci-lint require directive, replace directive, and .custom-gcl.yaml
 # must all use the same version. Dependabot bumps `require` but leaves
