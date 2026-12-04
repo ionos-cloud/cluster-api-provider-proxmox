@@ -32,8 +32,8 @@ if [[ ! -f ../cluster-api/tilt-settings.json ]]; then
 EOM
 fi
 
-if ! kind get clusters | grep -q capi-test; then
-    kind create cluster --name capi-test
+if ! go tool kind get clusters | grep -q capi-test; then
+    go tool kind create cluster --name capi-test
 fi
 
 # check that required environment variables to start capmox are set
