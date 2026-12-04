@@ -17,6 +17,7 @@ setup_fixture_repo() {
   METADATA_FILE="${REPO_ROOT}/metadata.yaml"
   E2E_CONFIG_DIR="${REPO_ROOT}/test/e2e/config"
   TEST_WORKFLOW_FILE="${REPO_ROOT}/.github/workflows/test.yml"
+  DEVCONTAINER_FILE="${REPO_ROOT}/.devcontainer/devcontainer.json"
   return
 }
 

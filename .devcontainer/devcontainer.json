@@ -1,0 +1,21 @@
+{
+    "name": "cluster-api-provider-proxmox",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu26.04",
+    "features": {
+        "ghcr.io/devcontainers/features/go:1.4.1": {
+            "version": "1.26.10", // hack/bump-go.sh
+            "installGoTools": false
+        },
+        "ghcr.io/devcontainers/features/docker-in-docker:4.1.3": {
+            "dockerDashComposeVersion": "none"
+        }
+    },
+    "postCreateCommand": "go mod download",
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "golang.go"
+            ]
+        }
+    }
+}

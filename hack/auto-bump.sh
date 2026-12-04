@@ -24,9 +24,11 @@ GO_VERSION=$(gomod_get_go)
 GO_MINOR=$(echo "${GO_VERSION}" | cut -d. -f1-2)
 DOCKERFILE_GO=$(dockerfile_get_go)
 GOLANGCI_KAL_GO=$(golangcikal_get_go)
+DEVCONTAINER_GO=$(devcontainer_get_go)
 
 if [[ "${DOCKERFILE_GO}" != "${GO_MINOR}" \
-    || ( -n "${GOLANGCI_KAL_GO}" && "${GOLANGCI_KAL_GO}" != "${GO_MINOR}" ) ]]; then
+    || ( -n "${GOLANGCI_KAL_GO}" && "${GOLANGCI_KAL_GO}" != "${GO_MINOR}" ) \
+    || ( -n "${DEVCONTAINER_GO}" && "${DEVCONTAINER_GO}" != "${GO_VERSION}" ) ]]; then
     echo "Auto-bump: go ${GO_VERSION}"
     "${SCRIPT_DIR}/bump-go.sh" "${GO_VERSION}"
 fi

@@ -1,0 +1,12 @@
+{
+    "name": "fixture",
+    "features": {
+        "ghcr.io/devcontainers/features/go:1": {
+            "version": "1.25.0", // hack/bump-go.sh
+            "installGoTools": false
+        },
+        "ghcr.io/devcontainers/features/docker-in-docker:4": {
+            "version": "1.25.0"
+        }
+    }
+}
