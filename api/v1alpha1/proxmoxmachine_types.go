@@ -349,9 +349,15 @@ type RouteSpec struct {
 	// +optional
 	Via string `json:"via,omitempty"`
 	// Metric is the priority of the route in the routing table.
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=4294967295
+	// +kubebuilder:validation:Format=int64
 	// +optional
 	Metric uint32 `json:"metric,omitempty"`
 	// Table is the routing table used for this route.
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=4294967295
+	// +kubebuilder:validation:Format=int64
 	// +optional
 	Table uint32 `json:"table,omitempty"`
 }
@@ -368,11 +374,15 @@ type RoutingPolicySpec struct {
 
 	// Table is the routing table ID.
 	// when used in the networks, the value should be the VRF Table.
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=4294967295
+	// +kubebuilder:validation:Format=int64
 	// +optional
 	Table *uint32 `json:"table,omitempty"`
 
 	// Priority is the position in the ip rule FIB table.
 	// +kubebuilder:validation:Maximum=4294967295
+	// +kubebuilder:validation:Format=int64
 	// +kubebuilder:validation:XValidation:message="Cowardly refusing to insert FIB rule matching kernel rules",rule="(self > 0 && self < 32765) || (self > 32766)"
 	// +optional
 	Priority uint32 `json:"priority,omitempty"`
@@ -390,6 +400,7 @@ type VRFDevice struct {
 
 	// Table is the ID of the routing table used for the l3mdev vrf device.
 	// +kubebuilder:validation:Maximum=4294967295
+	// +kubebuilder:validation:Format=int64
 	// +kubebuilder:validation:XValidation:message="Cowardly refusing to insert l3mdev rules into kernel tables",rule="(self > 0 && self < 254) || (self > 255)"
 	Table uint32 `json:"table"`
 

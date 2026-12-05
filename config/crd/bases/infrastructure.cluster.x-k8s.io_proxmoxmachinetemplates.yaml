@@ -304,12 +304,16 @@ spec:
                                       metric:
                                         description: Metric is the priority of the
                                           route in the routing table.
-                                        format: int32
+                                        format: int64
+                                        maximum: 4294967295
+                                        minimum: 0
                                         type: integer
                                       table:
                                         description: Table is the routing table used
                                           for this route.
-                                        format: int32
+                                        format: int64
+                                        maximum: 4294967295
+                                        minimum: 0
                                         type: integer
                                       to:
                                         description: To is the subnet to be routed.
@@ -334,7 +338,7 @@ spec:
                                       priority:
                                         description: Priority is the position in the
                                           ip rule FIB table.
-                                        format: int32
+                                        format: int64
                                         maximum: 4294967295
                                         type: integer
                                         x-kubernetes-validations:
@@ -346,7 +350,9 @@ spec:
                                         description: |-
                                           Table is the routing table ID.
                                           when used in the networks, the value should be the VRF Table.
-                                        format: int32
+                                        format: int64
+                                        maximum: 4294967295
+                                        minimum: 0
                                         type: integer
                                       to:
                                         description: To is the subnet of the target.
@@ -508,12 +514,16 @@ spec:
                                       metric:
                                         description: Metric is the priority of the
                                           route in the routing table.
-                                        format: int32
+                                        format: int64
+                                        maximum: 4294967295
+                                        minimum: 0
                                         type: integer
                                       table:
                                         description: Table is the routing table used
                                           for this route.
-                                        format: int32
+                                        format: int64
+                                        maximum: 4294967295
+                                        minimum: 0
                                         type: integer
                                       to:
                                         description: To is the subnet to be routed.
@@ -538,7 +548,7 @@ spec:
                                       priority:
                                         description: Priority is the position in the
                                           ip rule FIB table.
-                                        format: int32
+                                        format: int64
                                         maximum: 4294967295
                                         type: integer
                                         x-kubernetes-validations:
@@ -550,7 +560,9 @@ spec:
                                         description: |-
                                           Table is the routing table ID.
                                           when used in the networks, the value should be the VRF Table.
-                                        format: int32
+                                        format: int64
+                                        maximum: 4294967295
+                                        minimum: 0
                                         type: integer
                                       to:
                                         description: To is the subnet of the target.
@@ -561,7 +573,7 @@ spec:
                                 table:
                                   description: Table is the ID of the routing table
                                     used for the l3mdev vrf device.
-                                  format: int32
+                                  format: int64
                                   maximum: 4294967295
                                   type: integer
                                   x-kubernetes-validations:
@@ -1004,13 +1016,16 @@ spec:
                                       metric:
                                         description: metric is the priority of the
                                           route in the routing table.
-                                        format: int32
+                                        format: int64
+                                        maximum: 4294967295
                                         minimum: 0
                                         type: integer
                                       table:
                                         description: table is the routing table used
                                           for this route.
-                                        format: int32
+                                        format: int64
+                                        maximum: 4294967295
+                                        minimum: 0
                                         type: integer
                                       to:
                                         description: to is the subnet to be routed.
@@ -1052,7 +1067,9 @@ spec:
                                             > 32766)
                                       table:
                                         description: table is the routing table ID.
-                                        format: int32
+                                        format: int64
+                                        maximum: 4294967295
+                                        minimum: 0
                                         type: integer
                                       to:
                                         description: to is the subnet of the target.
@@ -1111,13 +1128,16 @@ spec:
                                       metric:
                                         description: metric is the priority of the
                                           route in the routing table.
-                                        format: int32
+                                        format: int64
+                                        maximum: 4294967295
                                         minimum: 0
                                         type: integer
                                       table:
                                         description: table is the routing table used
                                           for this route.
-                                        format: int32
+                                        format: int64
+                                        maximum: 4294967295
+                                        minimum: 0
                                         type: integer
                                       to:
                                         description: to is the subnet to be routed.
@@ -1159,7 +1179,9 @@ spec:
                                             > 32766)
                                       table:
                                         description: table is the routing table ID.
-                                        format: int32
+                                        format: int64
+                                        maximum: 4294967295
+                                        minimum: 0
                                         type: integer
                                       to:
                                         description: to is the subnet of the target.
@@ -1171,7 +1193,7 @@ spec:
                                 table:
                                   description: table is the ID of the routing table
                                     used for the l3mdev vrf device.
-                                  format: int32
+                                  format: int64
                                   maximum: 4294967295
                                   minimum: 1
                                   type: integer

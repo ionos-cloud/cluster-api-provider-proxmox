@@ -424,11 +424,11 @@ func TestGetCommonInterfaceConfig(t *testing.T) {
 					Routing: infrav1.Routing{
 						Routes: []infrav1.RouteSpec{
 							{To: new("default"), Via: new("192.168.178.1")},
-							{To: new("172.24.16.0/24"), Via: new("192.168.178.1"), Table: new(int32(100))},
+							{To: new("172.24.16.0/24"), Via: new("192.168.178.1"), Table: new(int64(100))},
 						},
 						RoutingPolicy: []infrav1.RoutingPolicySpec{
-							{To: new("10.10.10.0/24"), Table: new(int32(100))},
-							{From: new("172.24.16.0/24"), Table: new(int32(100))},
+							{To: new("10.10.10.0/24"), Table: new(int64(100))},
+							{From: new("172.24.16.0/24"), Table: new(int64(100))},
 						},
 					},
 				},
@@ -693,7 +693,7 @@ func TestReconcileBootstrapData_VirtualDevices_VRF(t *testing.T) {
 	require.Equal(t, "vrf-blue", networkConfigData[2].Name)
 	// Children stores the names of the controlled devices.
 	require.Equal(t, "eth1", networkConfigData[2].Children[0])
-	require.Equal(t, int32(500), *networkConfigData[2].Table)
+	require.Equal(t, int64(500), *networkConfigData[2].Table)
 }
 
 func TestVMHasMacAddress(t *testing.T) {

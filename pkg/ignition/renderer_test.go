@@ -38,7 +38,7 @@ func validEthernet() network.ConfigData {
 		Routes: []network.RoutingData{{
 			To:     netip.MustParsePrefix("0.0.0.0/0"),
 			Via:    netip.MustParseAddr("10.0.0.1"),
-			Metric: new(int32(100)),
+			Metric: new(int64(100)),
 		}},
 	}
 }

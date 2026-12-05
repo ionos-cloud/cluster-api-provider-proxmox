@@ -1449,8 +1449,8 @@ func autoConvert_v1alpha1_RouteSpec_To_v1alpha2_RouteSpec(in *RouteSpec, out *v1
 	if err := v1.Convert_string_To_Pointer_string(&in.Via, &out.Via, s); err != nil {
 		return err
 	}
-	// WARNING: in.Metric requires manual conversion: inconvertible types (uint32 vs *int32)
-	// WARNING: in.Table requires manual conversion: inconvertible types (uint32 vs *int32)
+	// WARNING: in.Metric requires manual conversion: inconvertible types (uint32 vs *int64)
+	// WARNING: in.Table requires manual conversion: inconvertible types (uint32 vs *int64)
 	return nil
 }
 
@@ -1461,8 +1461,8 @@ func autoConvert_v1alpha2_RouteSpec_To_v1alpha1_RouteSpec(in *v1alpha2.RouteSpec
 	if err := v1.Convert_Pointer_string_To_string(&in.Via, &out.Via, s); err != nil {
 		return err
 	}
-	// WARNING: in.Metric requires manual conversion: inconvertible types (*int32 vs uint32)
-	// WARNING: in.Table requires manual conversion: inconvertible types (*int32 vs uint32)
+	// WARNING: in.Metric requires manual conversion: inconvertible types (*int64 vs uint32)
+	// WARNING: in.Table requires manual conversion: inconvertible types (*int64 vs uint32)
 	// WARNING: in.Is6 requires manual conversion: does not exist in peer-type
 	return nil
 }
@@ -1538,8 +1538,8 @@ func autoConvert_v1alpha1_RoutingPolicySpec_To_v1alpha2_RoutingPolicySpec(in *Ro
 	}
 	if in.Table != nil {
 		in, out := &in.Table, &out.Table
-		*out = new(int32)
-		**out = int32(**in)
+		*out = new(int64)
+		**out = int64(**in)
 	} else {
 		out.Table = nil
 	}
@@ -1695,7 +1695,7 @@ func autoConvert_v1alpha1_VRFDevice_To_v1alpha2_VRFDevice(in *VRFDevice, out *v1
 		return err
 	}
 	out.Name = in.Name
-	out.Table = int32(in.Table)
+	out.Table = int64(in.Table)
 	if err := Convert_v1alpha1_Routing_To_v1alpha2_Routing(&in.Routing, &out.Routing, s); err != nil {
 		return err
 	}
