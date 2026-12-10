@@ -54,7 +54,7 @@ var defaultNic = infrav1.NetworkDevice{
 
 func setupFakeIsoInjector(t *testing.T) *[]byte {
 	networkData := new([]byte)
-	getISOInjector = func(vm *proxmox.VirtualMachine, bootstrapData []byte, metadata, network cloudinit.Renderer) isoInjector {
+	getISOInjector = func(vm *proxmox.VirtualMachine, bootstrapData []byte, metadata, network cloudinit.Renderer, _ string) isoInjector {
 		*networkData, _ = network.Inspect()
 		return FakeISOInjector{
 			VirtualMachine: vm,
@@ -269,7 +269,7 @@ func TestReconcileBootstrapData_BadInjector(t *testing.T) {
 	createIPPools(t, kubeClient, machineScope)
 	createIPAddress(t, kubeClient, machineScope, infrav1.DefaultNetworkDevice, "10.10.10.10", 0, &defaultPool)
 
-	getISOInjector = func(_ *proxmox.VirtualMachine, _ []byte, _, _ cloudinit.Renderer) isoInjector {
+	getISOInjector = func(_ *proxmox.VirtualMachine, _ []byte, _, _ cloudinit.Renderer, _ string) isoInjector {
 		return FakeISOInjector{Error: errors.New("bad FakeISOInjector")}
 	}
 	t.Cleanup(func() { getISOInjector = defaultISOInjector })
@@ -297,7 +297,7 @@ func TestReconcileBootstrapData_ISOError(t *testing.T) {
 	createIPAddress(t, kubeClient, machineScope, infrav1.DefaultNetworkDevice, "10.10.10.10", 0, &defaultPool)
 
 	errUpload := errors.New("500 Internal Server Error")
-	getISOInjector = func(_ *proxmox.VirtualMachine, _ []byte, _, _ cloudinit.Renderer) isoInjector {
+	getISOInjector = func(_ *proxmox.VirtualMachine, _ []byte, _, _ cloudinit.Renderer, _ string) isoInjector {
 		return FakeISOInjector{Error: inject.ISOError{Err: errUpload}}
 	}
 	t.Cleanup(func() { getISOInjector = defaultISOInjector })
@@ -760,7 +760,7 @@ func TestReconcileBootstrapData_Format_Ignition(t *testing.T) {
 
 	createIPAddress(t, kubeClient, machineScope, infrav1.DefaultNetworkDevice, "10.10.10.10", 0)
 
-	getIgnitionISOInjector = func(_ *proxmox.VirtualMachine, _ cloudinit.Renderer, _ *ignition.Enricher) isoInjector {
+	getIgnitionISOInjector = func(_ *proxmox.VirtualMachine, _ cloudinit.Renderer, _ *ignition.Enricher, _ string) isoInjector {
 		return FakeIgnitionISOInjector{}
 	}
 	t.Cleanup(func() { getISOInjector = defaultISOInjector })
@@ -776,20 +776,52 @@ func TestReconcileBootstrapData_Format_Ignition(t *testing.T) {
 	require.Nil(t, err)
 }
 
+func TestReconcileBootstrapData_CloudInitStorage(t *testing.T) {
+	for _, format := range []string{cloudinit.FormatCloudConfig, ignition.FormatIgnition} {
+		t.Run(format, func(t *testing.T) {
+			machineScope, _, kubeClient := setupReconcilerTestWithCondition(t, infrav1.ProxmoxMachineVirtualMachineProvisionedWaitingForBootstrapDataReconciliationReason)
+			setupVMWithMetadata(machineScope, "virtio=A6:23:64:4D:84:CB,bridge=vmbr0")
+			createBootstrapSecret(t, kubeClient, machineScope, format)
+			createIPAddress(t, kubeClient, machineScope, infrav1.DefaultNetworkDevice, "10.10.10.10", 0)
+			machineScope.ProxmoxMachine.Spec.CloudInitStorage = new("capi-iso")
+
+			var storage string
+			getISOInjector = func(_ *proxmox.VirtualMachine, _ []byte, _, _ cloudinit.Renderer, s string) isoInjector {
+				storage = s
+				return FakeISOInjector{}
+			}
+			getIgnitionISOInjector = func(_ *proxmox.VirtualMachine, _ cloudinit.Renderer, _ *ignition.Enricher, s string) isoInjector {
+				storage = s
+				return FakeIgnitionISOInjector{}
+			}
+			t.Cleanup(func() {
+				getISOInjector = defaultISOInjector
+				getIgnitionISOInjector = defaultIgnitionISOInjector
+			})
+
+			_, err := reconcileBootstrapData(context.Background(), machineScope)
+			require.NoError(t, err)
+			require.Equal(t, "capi-iso", storage)
+		})
+	}
+}
+
 func TestDefaultISOInjector(t *testing.T) {
-	injector := defaultISOInjector(newRunningVM(), []byte("data"), cloudinit.NewMetadata(biosUUID, "test", "1.2.3", true), cloudinit.NewNetworkConfig(nil))
+	injector := defaultISOInjector(newRunningVM(), []byte("data"), cloudinit.NewMetadata(biosUUID, "test", "1.2.3", true), cloudinit.NewNetworkConfig(nil), "capi-iso")
 
 	require.NotEmpty(t, injector)
 	require.Equal(t, []byte("data"), injector.(*inject.ISOInjector).BootstrapData)
+	require.Equal(t, "capi-iso", injector.(*inject.ISOInjector).Storage)
 }
 
 func TestIgnitionISOInjector(t *testing.T) {
 	injector := defaultIgnitionISOInjector(newRunningVM(), cloudinit.NewMetadata(biosUUID, "test", "1.2.3", true), &ignition.Enricher{
 		BootstrapData: []byte("data"),
 		Hostname:      "test",
-	})
+	}, "capi-iso")
 
 	require.NotEmpty(t, injector)
+	require.Equal(t, "capi-iso", injector.(*inject.ISOInjector).Storage)
 	require.NotNil(t, injector.(*inject.ISOInjector).IgnitionEnricher)
 	require.Equal(t, []byte("data"), injector.(*inject.ISOInjector).IgnitionEnricher.BootstrapData)
 }

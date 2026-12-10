@@ -802,6 +802,13 @@ spec:
                               Systems like TalOS
                             type: boolean
                         type: object
+                      cloudInitStorage:
+                        description: |-
+                          cloudInitStorage is the storage the cloud-init ISO is uploaded to.
+                          It must allow ISO content and exist on every node the machine can be placed on.
+                          When not set, any enabled storage on the node that allows ISO content may be used.
+                        minLength: 1
+                        type: string
                       description:
                         description: description for the new VM.
                         type: string

@@ -228,7 +228,7 @@ For the Proxmox API user/token you create for CAPMOX, these are the minimum requ
 | `/storage/shared_block`              | Datastore.AllocateSpace | false     |
 
 * In the SDN example, `1234` is the optional VLAN ID if you want to restrict the user to a specific VLAN.
-* CAPMOX needs `PVEDataStoreAdmin` on a storage suitable for ISO images for cloud-init. Create a dedicated storage for this (you can use subdirectories in an existing network share for example).
+* CAPMOX needs `PVEDataStoreAdmin` on a storage suitable for ISO images for cloud-init. Create a dedicated storage for this (you can use subdirectories in an existing network share for example) and set its name as `cloudInitStorage` in the machine spec. Without it, CAPMOX uploads to any enabled storage on the node that allows ISO content, which fails if that is a file storage the user cannot write to.
 * CAPMOX needs `AllocateSpace` permissions on a storage suitable for disc images. This can be shared with other users as it is only accessed indirectly by cloning/deleting VMs.
 
 ## Proxmox TLS communication

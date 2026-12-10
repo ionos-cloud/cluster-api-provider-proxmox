@@ -65,6 +65,29 @@ var _ = Describe("ProxmoxMachine Test", func() {
 		Expect(client.IgnoreNotFound(err)).To(Succeed())
 	})
 
+	Context("CloudInitStorage", func() {
+		It("Should not allow an empty cloudInitStorage", func() {
+			dm := defaultMachine()
+			dm.Spec.CloudInitStorage = new("")
+
+			Expect(k8sClient.Create(context.Background(), dm)).Should(MatchError(ContainSubstring("spec.cloudInitStorage in body should be at least 1 chars long")))
+		})
+
+		It("Should allow a cloudInitStorage name", func() {
+			dm := defaultMachine()
+			dm.Spec.CloudInitStorage = new("capi_files")
+
+			Expect(k8sClient.Create(context.Background(), dm)).Should(Succeed())
+		})
+
+		It("Should allow cloudInitStorage to be unset", func() {
+			dm := defaultMachine()
+			dm.Spec.CloudInitStorage = nil
+
+			Expect(k8sClient.Create(context.Background(), dm)).Should(Succeed())
+		})
+	})
+
 	Context("VirtualMachineCloneSpec", func() {
 		It("Should not allow specifying format if full clone is disabled", func() {
 			dm := defaultMachine()

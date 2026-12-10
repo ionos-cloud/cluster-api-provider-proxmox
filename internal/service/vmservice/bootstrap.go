@@ -128,7 +128,7 @@ func injectCloudInit(ctx context.Context, machineScope *scope.MachineScope, boot
 	// create metadata renderer
 	metadata := cloudinit.NewMetadata(biosUUID, machineScope.Name(), kubernetesVersion, *ptr.Deref(machineScope.ProxmoxMachine.Spec.MetadataSettings, infrav1.MetadataSettings{ProviderIDInjection: new(false)}).ProviderIDInjection)
 
-	injector := getISOInjector(machineScope.VirtualMachine, bootstrapData, metadata, network)
+	injector := getISOInjector(machineScope.VirtualMachine, bootstrapData, metadata, network, ptr.Deref(machineScope.ProxmoxMachine.Spec.CloudInitStorage, ""))
 	return injector.Inject(ctx, inject.CloudConfigFormat)
 }
 
@@ -145,7 +145,7 @@ func injectIgnition(ctx context.Context, machineScope *scope.MachineScope, boots
 		Network:       nicData,
 	}
 
-	injector := getIgnitionISOInjector(machineScope.VirtualMachine, metadata, enricher)
+	injector := getIgnitionISOInjector(machineScope.VirtualMachine, metadata, enricher, ptr.Deref(machineScope.ProxmoxMachine.Spec.CloudInitStorage, ""))
 	return injector.Inject(ctx, inject.IgnitionFormat)
 }
 
@@ -153,20 +153,22 @@ type isoInjector interface {
 	Inject(ctx context.Context, format inject.BootstrapDataFormat) error
 }
 
-func defaultISOInjector(vm *proxmox.VirtualMachine, bootStrapData []byte, metadata, network cloudinit.Renderer) isoInjector {
+func defaultISOInjector(vm *proxmox.VirtualMachine, bootStrapData []byte, metadata, network cloudinit.Renderer, storage string) isoInjector {
 	return &inject.ISOInjector{
 		VirtualMachine:  vm,
 		BootstrapData:   bootStrapData,
 		MetaRenderer:    metadata,
 		NetworkRenderer: network,
+		Storage:         storage,
 	}
 }
 
-func defaultIgnitionISOInjector(vm *proxmox.VirtualMachine, metadata cloudinit.Renderer, enricher *ignition.Enricher) isoInjector {
+func defaultIgnitionISOInjector(vm *proxmox.VirtualMachine, metadata cloudinit.Renderer, enricher *ignition.Enricher, storage string) isoInjector {
 	return &inject.ISOInjector{
 		VirtualMachine:   vm,
 		IgnitionEnricher: enricher,
 		MetaRenderer:     metadata,
+		Storage:          storage,
 	}
 }
 
