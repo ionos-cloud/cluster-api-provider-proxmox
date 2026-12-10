@@ -83,6 +83,8 @@ func restoreProxmoxMachineSpec(src *ProxmoxMachineSpec, dst *v1alpha2.ProxmoxMac
 		clusterv1.Convert_bool_To_Pointer_bool(src.MetadataSettings.ProviderIDInjection, ok, restored.MetadataSettings.ProviderIDInjection, &dst.MetadataSettings.ProviderIDInjection)
 	}
 
+	dst.CloudInitStorage = restored.CloudInitStorage
+
 	clusterv1.Convert_int32_To_Pointer_int32(src.NumCores, ok, restored.NumCores, &dst.NumCores)
 	clusterv1.Convert_int32_To_Pointer_int32(src.NumSockets, ok, restored.NumSockets, &dst.NumSockets)
 	clusterv1.Convert_int32_To_Pointer_int32(src.MemoryMiB, ok, restored.MemoryMiB, &dst.MemoryMiB)

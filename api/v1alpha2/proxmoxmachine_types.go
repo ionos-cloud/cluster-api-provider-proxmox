@@ -102,6 +102,13 @@ type ProxmoxMachineSpec struct {
 	// +optional
 	Disks *Storage `json:"disks,omitempty"`
 
+	// cloudInitStorage is the storage the cloud-init ISO is uploaded to.
+	// It must allow ISO content and exist on every node the machine can be placed on.
+	// When not set, any enabled storage on the node that allows ISO content may be used.
+	// +kubebuilder:validation:MinLength=1
+	// +optional
+	CloudInitStorage *string `json:"cloudInitStorage,omitempty"`
+
 	// network is the network configuration for this machine's VM.
 	// +required
 	//nolint:kubeapilinter

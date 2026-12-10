@@ -413,6 +413,137 @@ func TestISOInjectorInject_Unsupported(t *testing.T) {
 	require.Error(t, err)
 }
 
+// TestISOInjectorInject_Storage checks which storage the ISO is uploaded to when a node has
+// more than one storage allowing ISO content.
+func TestISOInjectorInject_Storage(t *testing.T) {
+	const (
+		apiURL      = baseURLWithTrailingSlash + "api2/json/nodes/pve/"
+		disksUpload = "POST " + apiURL + "storage/disks/upload"
+		isoUpload   = "POST " + apiURL + "storage/capi-iso/upload"
+	)
+
+	tests := []struct {
+		name         string
+		storage      string
+		format       BootstrapDataFormat
+		wantUpload   string
+		wantNoUpload string
+		wantISOError bool
+	}{
+		{name: "cloud-init pinned", storage: "capi-iso", format: CloudConfigFormat, wantUpload: isoUpload, wantNoUpload: disksUpload},
+		{name: "ignition pinned", storage: "capi-iso", format: IgnitionFormat, wantUpload: isoUpload, wantNoUpload: disksUpload},
+		{name: "not pinned", format: CloudConfigFormat, wantUpload: disksUpload, wantNoUpload: isoUpload, wantISOError: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := newTestClient(t)
+
+			vm := &proxmox.VirtualMachine{
+				Node:                 "pve",
+				VMID:                 proxmox.StringOrUint64(100),
+				VirtualMachineConfig: &proxmox.VirtualMachineConfig{},
+			}
+			ptask := &proxmox.Task{UPID: "UPID:pve:003B4235:1DF4ABCA:667C1C45:vncproxy:103:root@pam:", Status: "completed", Node: "pve"}
+
+			httpmock.RegisterResponder(http.MethodGet, apiURL+"status", newJSONResponder(200, proxmox.Node{Name: "pve"}, 10))
+			httpmock.RegisterResponder(http.MethodGet, apiURL+"qemu/100/status/current", newJSONResponder(200, vm, 1))
+			httpmock.RegisterResponder(http.MethodGet, apiURL+"qemu/100/config", newJSONResponder(200, vm.VirtualMachineConfig, 1))
+			// The disk storage also allows ISO content and sorts first, like the workload storage of a cluster.
+			httpmock.RegisterResponder(http.MethodGet, apiURL+"storage", newJSONResponder(200, &proxmox.Storages{
+				{Name: "disks", Content: "images,iso", Enabled: 1},
+				{Name: "capi-iso", Content: "iso", Enabled: 1},
+			}, 10))
+			httpmock.RegisterResponder(http.MethodGet, apiURL+"storage/capi-iso/status",
+				newJSONResponder(200, &proxmox.Storage{Name: "capi-iso", Content: "iso", Enabled: 1}, 10))
+			// The Proxmox VE user may only upload to capi-iso.
+			httpmock.RegisterResponder(http.MethodPost, apiURL+"storage/disks/upload", httpmock.NewStringResponder(http.StatusForbidden, ""))
+			httpmock.RegisterResponder(http.MethodPost, apiURL+"storage/capi-iso/upload", newJSONResponder(200, ptask.UPID, 10))
+			httpmock.RegisterResponder(http.MethodGet, `=~/nodes/pve/tasks/.*/status`, newJSONResponder(200, ptask, 10))
+			httpmock.RegisterResponder(http.MethodPost, apiURL+"qemu/100/config", newJSONResponder(200, ptask.UPID, 10))
+
+			vm, err := client.GetVM(context.Background(), "pve", 100)
+			require.NoError(t, err)
+
+			nics := []network.ConfigData{{
+				Type:       "ethernet",
+				Name:       "eth0",
+				MacAddress: "aa:bb:cc:dd:ee:ff",
+				IPConfigs:  []network.IPConfig{{IPAddress: netip.MustParsePrefix("10.1.1.6/24")}},
+				DNSServers: []string{"8.8.8.8"},
+				Routes:     []network.RoutingData{{To: netip.MustParsePrefix("0.0.0.0/0"), Via: netip.MustParseAddr("10.1.1.1")}},
+			}}
+			injector := &ISOInjector{
+				VirtualMachine:  vm,
+				BootstrapData:   []byte(bootstrapData),
+				MetaRenderer:    cloudinit.NewMetadata("xxx-xxxx", "my-custom-vm", "1.2.3", true),
+				NetworkRenderer: cloudinit.NewNetworkConfig(nics),
+				Storage:         tt.storage,
+				IgnitionEnricher: &ignition.Enricher{
+					BootstrapData: []byte(bootstrapData),
+					Hostname:      "my-custom-vm",
+					InstanceID:    "xxxx-xxx",
+					ProviderID:    "proxmox://xxxx-xxx",
+					Network:       nics,
+				},
+			}
+
+			err = injector.Inject(context.Background(), tt.format)
+			if tt.wantISOError {
+				require.ErrorAs(t, err, &ISOError{})
+			} else {
+				require.NoError(t, err)
+			}
+
+			calls := httpmock.GetCallCountInfo()
+			require.Equal(t, 1, calls[tt.wantUpload])
+			require.Zero(t, calls[tt.wantNoUpload])
+		})
+	}
+}
+
+// TestISOInjectorInject_NoISOStorage checks the hint when no storage on the node allows ISO content.
+func TestISOInjectorInject_NoISOStorage(t *testing.T) {
+	const apiURL = baseURLWithTrailingSlash + "api2/json/nodes/pve/"
+
+	client := newTestClient(t)
+
+	vm := &proxmox.VirtualMachine{
+		Node:                 "pve",
+		VMID:                 proxmox.StringOrUint64(100),
+		VirtualMachineConfig: &proxmox.VirtualMachineConfig{},
+	}
+
+	httpmock.RegisterResponder(http.MethodGet, apiURL+"status", newJSONResponder(200, proxmox.Node{Name: "pve"}, 10))
+	httpmock.RegisterResponder(http.MethodGet, apiURL+"qemu/100/status/current", newJSONResponder(200, vm, 1))
+	httpmock.RegisterResponder(http.MethodGet, apiURL+"qemu/100/config", newJSONResponder(200, vm.VirtualMachineConfig, 1))
+	httpmock.RegisterResponder(http.MethodGet, apiURL+"storage", newJSONResponder(200, &proxmox.Storages{
+		{Name: "disks", Content: "images", Enabled: 1},
+	}, 10))
+
+	vm, err := client.GetVM(context.Background(), "pve", 100)
+	require.NoError(t, err)
+
+	injector := &ISOInjector{
+		VirtualMachine: vm,
+		BootstrapData:  []byte(bootstrapData),
+		MetaRenderer:   cloudinit.NewMetadata("xxx-xxxx", "my-custom-vm", "1.2.3", true),
+		NetworkRenderer: cloudinit.NewNetworkConfig([]network.ConfigData{{
+			Type:       "ethernet",
+			Name:       "eth0",
+			MacAddress: "aa:bb:cc:dd:ee:ff",
+			IPConfigs:  []network.IPConfig{{IPAddress: netip.MustParsePrefix("10.1.1.6/24")}},
+			DNSServers: []string{"8.8.8.8"},
+			Routes:     []network.RoutingData{{To: netip.MustParsePrefix("0.0.0.0/0"), Via: netip.MustParseAddr("10.1.1.1")}},
+		}}),
+	}
+
+	err = injector.Inject(context.Background(), CloudConfigFormat)
+	require.ErrorAs(t, err, &ISOError{})
+	require.ErrorIs(t, err, proxmox.ErrNotFound)
+	require.ErrorContains(t, err, "set cloudInitStorage")
+}
+
 func newTestClient(t *testing.T) *goproxmox.APIClient {
 	httpmock.Activate()
 	t.Cleanup(httpmock.DeactivateAndReset)
