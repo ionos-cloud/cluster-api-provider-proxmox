@@ -907,6 +907,13 @@ spec:
                                   minItems: 1
                                   type: array
                                   x-kubernetes-list-type: set
+                                firewall:
+                                  description: |-
+                                    firewall enables the Proxmox VE firewall on the network device.
+                                    The rules come from the VM's firewall configuration, which a clone
+                                    inherits from its template, and from the datacenter's security groups.
+                                    When unset, the device keeps the template's setting.
+                                  type: boolean
                                 ipPoolRef:
                                   description: |-
                                     ipPoolRef is a reference to an IPAM Pool resource, which exposes IPv4 addresses.

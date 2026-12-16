@@ -103,6 +103,7 @@ func restoreProxmoxMachineSpec(src *ProxmoxMachineSpec, dst *v1alpha2.ProxmoxMac
 				dst.Network.NetworkDevices[i].DefaultIPv4 = restored.Network.NetworkDevices[i].DefaultIPv4
 				dst.Network.NetworkDevices[i].DefaultIPv6 = restored.Network.NetworkDevices[i].DefaultIPv6
 				dst.Network.NetworkDevices[i].Queues = restored.Network.NetworkDevices[i].Queues
+				dst.Network.NetworkDevices[i].Firewall = restored.Network.NetworkDevices[i].Firewall
 			}
 		}
 	}

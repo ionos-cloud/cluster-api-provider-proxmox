@@ -282,6 +282,42 @@ func TestShouldUpdateNetworkDevices_VLANChanged(t *testing.T) {
 	require.True(t, shouldUpdateNetworkDevices(machineScope))
 }
 
+func TestShouldUpdateNetworkDevices_FirewallChanged(t *testing.T) {
+	machineScope, _, _ := setupReconcilerTest(t)
+	machineScope.ProxmoxMachine.Spec.Network = &infrav1.NetworkSpec{
+		NetworkDevices: []infrav1.NetworkDevice{{Bridge: new("vmbr0"), Model: new("virtio"), Firewall: new(true)}},
+	}
+	machineScope.SetVirtualMachine(newVMWithNets("virtio=A6:23:64:4D:84:CB,bridge=vmbr0"))
+	require.True(t, shouldUpdateNetworkDevices(machineScope))
+
+	machineScope.SetVirtualMachine(newVMWithNets("virtio=A6:23:64:4D:84:CB,bridge=vmbr0,firewall=0"))
+	require.True(t, shouldUpdateNetworkDevices(machineScope))
+
+	machineScope.SetVirtualMachine(newVMWithNets("virtio=A6:23:64:4D:84:CB,bridge=vmbr0,firewall=1"))
+	require.False(t, shouldUpdateNetworkDevices(machineScope))
+
+	machineScope.ProxmoxMachine.Spec.Network.NetworkDevices[0].Firewall = new(false)
+	require.True(t, shouldUpdateNetworkDevices(machineScope))
+}
+
+func TestShouldUpdateNetworkDevices_FirewallUnset(t *testing.T) {
+	machineScope, _, _ := setupReconcilerTest(t)
+	machineScope.ProxmoxMachine.Spec.Network = &infrav1.NetworkSpec{
+		NetworkDevices: []infrav1.NetworkDevice{{Bridge: new("vmbr0"), Model: new("virtio")}},
+	}
+	machineScope.SetVirtualMachine(newVMWithNets("virtio=A6:23:64:4D:84:CB,bridge=vmbr0,firewall=1"))
+
+	require.False(t, shouldUpdateNetworkDevices(machineScope))
+}
+
+func TestExtractNetworkFirewall(t *testing.T) {
+	require.True(t, extractNetworkFirewall("virtio=A6:23:64:4D:84:CB,bridge=vmbr1,firewall=1"))
+	require.True(t, extractNetworkFirewall("virtio=A6:23:64:4D:84:CB,bridge=vmbr1,firewall=1,tag=100"))
+	require.False(t, extractNetworkFirewall("virtio=A6:23:64:4D:84:CB,bridge=vmbr1,firewall=0"))
+	require.False(t, extractNetworkFirewall("virtio=A6:23:64:4D:84:CB,bridge=vmbr1"))
+	require.False(t, extractNetworkFirewall(""))
+}
+
 func TestExtractNetworkQueue(t *testing.T) {
 	type match struct {
 		test     string
@@ -315,11 +351,13 @@ func TestExtractNetworkQueue(t *testing.T) {
 }
 
 func TestFormatNetworkDevice(t *testing.T) {
-	require.Equal(t, "virtio,bridge=vmbr0", formatNetworkDevice("virtio", "vmbr0", nil, nil, nil))
-	require.Equal(t, "virtio,bridge=vmbr0,mtu=1500", formatNetworkDevice("virtio", "vmbr0", new(int32(1500)), nil, nil))
-	require.Equal(t, "virtio,bridge=vmbr0,tag=100", formatNetworkDevice("virtio", "vmbr0", nil, new(int32(100)), nil))
-	require.Equal(t, "virtio,bridge=vmbr0,queues=4", formatNetworkDevice("virtio", "vmbr0", nil, nil, new(int32(4))))
-	require.Equal(t, "virtio,bridge=vmbr0,mtu=1500,tag=100,queues=4", formatNetworkDevice("virtio", "vmbr0", new(int32(1500)), new(int32(100)), new(int32(4))))
+	require.Equal(t, "virtio,bridge=vmbr0", formatNetworkDevice("virtio", "vmbr0", nil, nil, nil, nil))
+	require.Equal(t, "virtio,bridge=vmbr0,mtu=1500", formatNetworkDevice("virtio", "vmbr0", new(int32(1500)), nil, nil, nil))
+	require.Equal(t, "virtio,bridge=vmbr0,tag=100", formatNetworkDevice("virtio", "vmbr0", nil, new(int32(100)), nil, nil))
+	require.Equal(t, "virtio,bridge=vmbr0,queues=4", formatNetworkDevice("virtio", "vmbr0", nil, nil, new(int32(4)), nil))
+	require.Equal(t, "virtio,bridge=vmbr0,mtu=1500,tag=100,queues=4", formatNetworkDevice("virtio", "vmbr0", new(int32(1500)), new(int32(100)), new(int32(4)), nil))
+	require.Equal(t, "virtio,bridge=vmbr0,firewall=1", formatNetworkDevice("virtio", "vmbr0", nil, nil, nil, new(true)))
+	require.Equal(t, "virtio,bridge=vmbr0,firewall=0", formatNetworkDevice("virtio", "vmbr0", nil, nil, nil, new(false)))
 }
 
 func TestExtractMACAddress(t *testing.T) {

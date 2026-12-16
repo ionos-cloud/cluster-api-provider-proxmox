@@ -474,6 +474,13 @@ type NetworkDevice struct {
 	// +kubebuilder:validation:Maximum=65535
 	Queues *int32 `json:"queues,omitempty"`
 
+	// firewall enables the Proxmox VE firewall on the network device.
+	// The rules come from the VM's firewall configuration, which a clone
+	// inherits from its template, and from the datacenter's security groups.
+	// When unset, the device keeps the template's setting.
+	// +optional
+	Firewall *bool `json:"firewall,omitempty"`
+
 	// name is the network device name.
 	// +default="net0"
 	// +optional
