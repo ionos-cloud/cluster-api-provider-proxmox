@@ -212,6 +212,11 @@ func (in *NetworkDevice) DeepCopyInto(out *NetworkDevice) {
 		*out = new(int32)
 		**out = **in
 	}
+	if in.Firewall != nil {
+		in, out := &in.Firewall, &out.Firewall
+		*out = new(bool)
+		**out = **in
+	}
 	in.InterfaceConfig.DeepCopyInto(&out.InterfaceConfig)
 }
 

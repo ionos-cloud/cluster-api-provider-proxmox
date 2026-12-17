@@ -373,6 +373,29 @@ spec:
             defaultIPv4: true
 ```
 
+## Proxmox VE firewall on network devices
+
+Set `firewall: true` on a network device to enable the Proxmox VE firewall on it
+(`firewall=1` on the VM's NIC). The rules come from the VM's firewall
+configuration, which a clone inherits from its template, and from security
+groups defined in the datacenter. The datacenter firewall must be enabled for
+any rule to apply.
+
+```yaml
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
+kind: ProxmoxMachineTemplate
+spec:
+  template:
+    spec:
+      network:
+        networkDevices:
+          - name: net0
+            bridge: ${BRIDGE}
+            firewall: true
+```
+
+When `firewall` is not set, CAPMOX leaves the flag as it is on the VM.
+
 ## Notes
 
 * Clusters with IPV6 only is supported.

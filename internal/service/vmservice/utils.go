@@ -206,14 +206,36 @@ func shouldUpdateNetworkDevices(machineScope *scope.MachineScope) bool {
 				return true
 			}
 		}
+
+		if v.Firewall != nil && extractNetworkFirewall(net) != *v.Firewall {
+			return true
+		}
 	}
 
 	return false
 }
 
+// extractNetworkFirewall reports whether the firewall is enabled in net device input
+// e.g. virtio=A6:23:64:4D:84:CB,bridge=vmbr1,firewall=1.
+func extractNetworkFirewall(input string) bool {
+	return ptr.Deref(currentNetworkFirewall(input), false)
+}
+
+// currentNetworkFirewall returns the firewall flag set in net device input,
+// or nil when the input sets none.
+func currentNetworkFirewall(input string) *bool {
+	for option := range strings.SplitSeq(input, ",") {
+		if value, ok := strings.CutPrefix(option, "firewall="); ok {
+			return ptr.To(value == "1")
+		}
+	}
+
+	return nil
+}
+
 // formatNetworkDevice formats a network device config
-// example 'virtio,bridge=vmbr0,tag=100,queues=4'.
-func formatNetworkDevice(model, bridge string, mtu *int32, vlan *int32, queues *int32) string {
+// example 'virtio,bridge=vmbr0,tag=100,queues=4,firewall=1'.
+func formatNetworkDevice(model, bridge string, mtu *int32, vlan *int32, queues *int32, firewall *bool) string {
 	var components = []string{model, fmt.Sprintf("bridge=%s", bridge)}
 
 	if mtu != nil {
@@ -226,6 +248,10 @@ func formatNetworkDevice(model, bridge string, mtu *int32, vlan *int32, queues *
 
 	if queues != nil {
 		components = append(components, fmt.Sprintf("queues=%d", *queues))
+	}
+
+	if firewall != nil {
+		components = append(components, "firewall="+map[bool]string{true: "1", false: "0"}[*firewall])
 	}
 
 	return strings.Join(components, ",")
