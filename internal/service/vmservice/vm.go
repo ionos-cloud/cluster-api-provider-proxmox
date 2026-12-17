@@ -387,9 +387,15 @@ func reconcileVirtualMachineConfig(ctx context.Context, machineScope *scope.Mach
 	if machineScope.ProxmoxMachine.Spec.Network != nil && shouldUpdateNetworkDevices(machineScope) {
 		devices := machineScope.ProxmoxMachine.Spec.Network.NetworkDevices
 		for _, v := range devices {
+			firewall := v.Firewall
+			if firewall == nil {
+				// Keep the firewall flag the device has now (for instance from the
+				// template), so that rewriting a device never turns it off.
+				firewall = currentNetworkFirewall(vmConfig.Nets[string(v.Name)])
+			}
 			vmOptions = append(vmOptions, proxmox.VirtualMachineOption{
 				Name:  string(v.Name),
-				Value: formatNetworkDevice(ptr.Deref(v.Model, "virtio"), ptr.Deref(v.Bridge, ""), v.MTU, v.VLAN, v.Queues, v.Firewall),
+				Value: formatNetworkDevice(ptr.Deref(v.Model, "virtio"), ptr.Deref(v.Bridge, ""), v.MTU, v.VLAN, v.Queues, firewall),
 			})
 		}
 	}

@@ -861,6 +861,40 @@ func TestReconcileVirtualMachineConfigFirewall(t *testing.T) {
 	require.EqualValues(t, task.UPID, *machineScope.ProxmoxMachine.Status.TaskRef)
 }
 
+func TestReconcileVirtualMachineConfigKeepsFirewall(t *testing.T) {
+	machineScope, proxmoxClient, _ := setupReconcilerTestWithCondition(t, infrav1.ProxmoxMachineVirtualMachineProvisionedCloningReason)
+	machineScope.ProxmoxMachine.Spec.Network = &infrav1.NetworkSpec{
+		NetworkDevices: []infrav1.NetworkDevice{
+			// Firewall unset: the flag the device has now must survive the rewrite.
+			{Name: infrav1.NetName("net0"), Bridge: new("vmbr0"), Model: new("virtio")},
+			// Firewall set explicitly: it wins over the current flag.
+			{Name: infrav1.NetName("net1"), Bridge: new("vmbr1"), Model: new("virtio"), Firewall: new(false)},
+			// Bridge differs: this is what triggers the rewrite of every device.
+			{Name: infrav1.NetName("net2"), Bridge: new("vmbr2"), Model: new("virtio")},
+		},
+	}
+
+	vm := newStoppedVM()
+	vm.VirtualMachineConfig.Nets = map[string]string{
+		"net0": "virtio=A6:23:64:4D:84:CB,bridge=vmbr0,firewall=1",
+		"net1": "virtio=A6:23:64:4D:84:CC,bridge=vmbr1,firewall=1",
+		"net2": "virtio=A6:23:64:4D:84:CD,bridge=vmbr0",
+	}
+	task := newTask()
+	machineScope.SetVirtualMachine(vm)
+	expectedOptions := []any{
+		proxmox.VirtualMachineOption{Name: "net0", Value: "virtio,bridge=vmbr0,firewall=1"},
+		proxmox.VirtualMachineOption{Name: "net1", Value: "virtio,bridge=vmbr1,firewall=0"},
+		proxmox.VirtualMachineOption{Name: "net2", Value: "virtio,bridge=vmbr2"},
+	}
+
+	proxmoxClient.EXPECT().ConfigureVM(context.TODO(), vm, expectedOptions...).Return(task, nil).Once()
+
+	requeue, err := reconcileVirtualMachineConfig(context.TODO(), machineScope)
+	require.NoError(t, err)
+	require.True(t, requeue)
+}
+
 func TestReconcileDisks_UnmountCloudInitISO(t *testing.T) {
 	machineScope, proxmoxClient, _ := setupReconcilerTestWithCondition(t, infrav1.ProxmoxMachineVirtualMachineProvisionedWaitingForBootstrapReadyReason)
 

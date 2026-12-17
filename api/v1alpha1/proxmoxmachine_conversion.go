@@ -103,7 +103,11 @@ func restoreProxmoxMachineSpec(src *ProxmoxMachineSpec, dst *v1alpha2.ProxmoxMac
 				dst.Network.NetworkDevices[i].DefaultIPv4 = restored.Network.NetworkDevices[i].DefaultIPv4
 				dst.Network.NetworkDevices[i].DefaultIPv6 = restored.Network.NetworkDevices[i].DefaultIPv6
 				dst.Network.NetworkDevices[i].Queues = restored.Network.NetworkDevices[i].Queues
-				dst.Network.NetworkDevices[i].Firewall = restored.Network.NetworkDevices[i].Firewall
+			}
+			// Firewall is a security setting: restore it by device name, so that
+			// reordered devices never receive another device's value.
+			if j := getNetByName(restored.Network.NetworkDevices, string(dst.Network.NetworkDevices[i].Name)); j >= 0 {
+				dst.Network.NetworkDevices[i].Firewall = restored.Network.NetworkDevices[j].Firewall
 			}
 		}
 	}

@@ -218,13 +218,19 @@ func shouldUpdateNetworkDevices(machineScope *scope.MachineScope) bool {
 // extractNetworkFirewall reports whether the firewall is enabled in net device input
 // e.g. virtio=A6:23:64:4D:84:CB,bridge=vmbr1,firewall=1.
 func extractNetworkFirewall(input string) bool {
+	return ptr.Deref(currentNetworkFirewall(input), false)
+}
+
+// currentNetworkFirewall returns the firewall flag set in net device input,
+// or nil when the input sets none.
+func currentNetworkFirewall(input string) *bool {
 	for option := range strings.SplitSeq(input, ",") {
 		if value, ok := strings.CutPrefix(option, "firewall="); ok {
-			return value == "1"
+			return ptr.To(value == "1")
 		}
 	}
 
-	return false
+	return nil
 }
 
 // formatNetworkDevice formats a network device config
