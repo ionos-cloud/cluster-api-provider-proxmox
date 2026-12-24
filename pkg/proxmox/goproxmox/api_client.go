@@ -373,6 +373,10 @@ func (c *APIClient) UnmountCloudInitISO(ctx context.Context, vm *proxmox.Virtual
 	return err
 }
 
+// cloudInitStatusTimeoutSeconds bounds one run of "cloud-init status" in the
+// guest. It starts a Python interpreter, which takes seconds on a busy node.
+const cloudInitStatusTimeoutSeconds = 10
+
 // CloudInitStatus returns the cloud-init status of the VM.
 func (c *APIClient) CloudInitStatus(ctx context.Context, vm *proxmox.VirtualMachine) (running bool, err error) {
 	if err := c.QemuAgentStatus(ctx, vm); err != nil {
@@ -384,7 +388,12 @@ func (c *APIClient) CloudInitStatus(ctx context.Context, vm *proxmox.VirtualMach
 		return false, errors.Wrap(err, "unable to get cloud-init status")
 	}
 
-	status, err := vm.WaitForAgentExecExit(ctx, pid, 2)
+	status, err := vm.WaitForAgentExecExit(ctx, pid, cloudInitStatusTimeoutSeconds)
+	if errors.Is(err, proxmox.ErrTimeout) {
+		// The guest is busy, which says nothing about cloud-init: ask again
+		// soon. An error would be retried after ever longer pauses.
+		return true, nil
+	}
 	if err != nil {
 		return false, errors.Wrap(err, "unable to wait for agent exec")
 	}
