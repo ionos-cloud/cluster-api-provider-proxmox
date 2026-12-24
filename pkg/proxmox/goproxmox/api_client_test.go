@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/go-logr/logr"
 	"github.com/jarcoal/httpmock"
@@ -779,6 +780,50 @@ func TestProxmoxAPIClient_CloudInitStatus(t *testing.T) {
 
 			running, err := client.CloudInitStatus(context.Background(), vm)
 			require.Equal(t, err, test.err)
+			require.Equal(t, test.running, running)
+		})
+	}
+}
+
+// On a busy node "cloud-init status" itself takes seconds.
+func TestProxmoxAPIClient_CloudInitStatusSlowGuest(t *testing.T) {
+	tests := []struct {
+		name         string
+		answersAfter time.Duration
+		running      bool
+	}{
+		{name: "answers late", answersAfter: 4 * time.Second, running: false},
+		// No answer in time is no failure: the caller asks again.
+		{name: "does not answer", answersAfter: time.Hour, running: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			client := newTestClient(t)
+			httpmock.RegisterResponder(http.MethodGet, `=~/nodes/pve/status`,
+				newJSONResponder(200, proxmox.Node{Name: "pve"}))
+			httpmock.RegisterResponder(http.MethodGet, `=~/nodes/pve/qemu/1111/status/current`,
+				newJSONResponder(200, proxmox.VirtualMachine{Node: "pve", VMID: 1111}))
+			httpmock.RegisterResponder(http.MethodGet, `=~/nodes/pve/qemu/1111/config`,
+				newJSONResponder(200, proxmox.VirtualMachineConfig{}))
+			vm, err := client.GetVM(context.Background(), "pve", 1111)
+			require.NoError(t, err)
+
+			httpmock.RegisterResponder(http.MethodGet, `=~/nodes/pve/qemu/1111/agent/get-osinfo`,
+				newJSONResponder(200, map[string]*proxmox.AgentOsInfo{"result": {ID: "ubuntu"}}))
+			httpmock.RegisterResponder(http.MethodPost, `=~/nodes/pve/qemu/1111/agent/exec\z`,
+				newJSONResponder(200, map[string]any{"pid": 12234}))
+			start := time.Now()
+			httpmock.RegisterResponder(http.MethodGet, `=~/nodes/pve/qemu/1111/agent/exec-status\?pid=12234`,
+				func(req *http.Request) (*http.Response, error) {
+					status := &proxmox.AgentExecStatus{}
+					if time.Since(start) > test.answersAfter {
+						status = &proxmox.AgentExecStatus{Exited: 1, OutData: "status: done\n"}
+					}
+					return newJSONResponder(200, status)(req)
+				})
+
+			running, err := client.CloudInitStatus(context.Background(), vm)
+			require.NoError(t, err)
 			require.Equal(t, test.running, running)
 		})
 	}
