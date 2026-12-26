@@ -291,11 +291,20 @@ func ensureVirtualMachine(ctx context.Context, machineScope *scope.MachineScope)
 	// request failed but still created the VM, or a machine that got stuck on it
 	// before. Every later step only runs from the reason the step before it sets,
 	// so resume from Cloning; the steps are safe to run again.
-	if conditions.GetReason(machineScope.ProxmoxMachine, infrav1.ProxmoxMachineVirtualMachineProvisionedCondition) == infrav1.ProxmoxMachineVirtualMachineProvisionedCloningFailedReason {
+	switch conditions.GetReason(machineScope.ProxmoxMachine, infrav1.ProxmoxMachineVirtualMachineProvisionedCondition) {
+	case infrav1.ProxmoxMachineVirtualMachineProvisionedCloningFailedReason:
 		conditions.Set(machineScope.ProxmoxMachine, metav1.Condition{
 			Type:   infrav1.ProxmoxMachineVirtualMachineProvisionedCondition,
 			Status: metav1.ConditionFalse,
 			Reason: infrav1.ProxmoxMachineVirtualMachineProvisionedCloningReason,
+		})
+	case infrav1.ProxmoxMachineVirtualMachineProvisionedPoweringOnFailedReason:
+		// Left by a start request that failed. The VM has its bootstrap data by
+		// then, so resume from the step that starts it.
+		conditions.Set(machineScope.ProxmoxMachine, metav1.Condition{
+			Type:   infrav1.ProxmoxMachineVirtualMachineProvisionedCondition,
+			Status: metav1.ConditionFalse,
+			Reason: infrav1.ProxmoxMachineVirtualMachineProvisionedWaitingForVMPowerUpReason,
 		})
 	}
 

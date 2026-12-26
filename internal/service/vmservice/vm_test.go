@@ -1188,3 +1188,49 @@ func TestReconcileVM_StateMachine(t *testing.T) {
 	require.Equal(t, "192.0.2.10", machineScope.ProxmoxMachine.Status.Addresses[1].Address)
 	require.Equal(t, "2001:db8::2", machineScope.ProxmoxMachine.Status.Addresses[2].Address)
 }
+
+// A start call that fails leaves PoweringOnFailed, which no step starts from either. The next
+// reconcile must start the VM again instead of reporting it ready while it is stopped.
+func TestReconcileVM_FailedStartIsRetried(t *testing.T) {
+	machineScope, proxmoxClient, _ := setupReconcilerTestWithCondition(t, infrav1.ProxmoxMachineVirtualMachineProvisionedPoweringOnFailedReason)
+	vm := newStoppedVM()
+	vm.VMID = 123
+	machineScope.SetVirtualMachineID(int64(vm.VMID))
+
+	proxmoxClient.EXPECT().GetVM(context.Background(), "node1", int64(123)).Return(vm, nil)
+	proxmoxClient.EXPECT().HasActiveTask(context.Background(), vm).Return(false, nil)
+	proxmoxClient.EXPECT().StartVM(context.Background(), vm).Return(newTask(), nil).Once()
+
+	result, err := ReconcileVM(context.Background(), machineScope)
+	require.NoError(t, err)
+	require.NotEqual(t, infrav1.VirtualMachineStateReady, result.State)
+	require.Equal(t, infrav1.ProxmoxMachineVirtualMachineProvisionedWaitingForVMPowerUpReason,
+		conditions.GetReason(machineScope.ProxmoxMachine, infrav1.ProxmoxMachineVirtualMachineProvisionedCondition))
+	require.NotNil(t, machineScope.ProxmoxMachine.Status.TaskRef)
+}
+
+// The same from one step earlier: the start call fails once, and the next reconcile starts the VM.
+func TestReconcileVM_FailedStartCallIsRetriedOnNextReconcile(t *testing.T) {
+	machineScope, proxmoxClient, _ := setupReconcilerTestWithCondition(t, infrav1.ProxmoxMachineVirtualMachineProvisionedWaitingForVMPowerUpReason)
+	vm := newStoppedVM()
+	vm.VMID = 123
+	machineScope.SetVirtualMachineID(int64(vm.VMID))
+
+	proxmoxClient.EXPECT().GetVM(context.Background(), "node1", int64(123)).Return(vm, nil)
+	proxmoxClient.EXPECT().HasActiveTask(context.Background(), vm).Return(false, nil)
+	proxmoxClient.EXPECT().StartVM(context.Background(), vm).Return(nil, fmt.Errorf("start refused")).Once()
+
+	_, err := ReconcileVM(context.Background(), machineScope)
+	require.Error(t, err)
+	require.Equal(t, infrav1.ProxmoxMachineVirtualMachineProvisionedPoweringOnFailedReason,
+		conditions.GetReason(machineScope.ProxmoxMachine, infrav1.ProxmoxMachineVirtualMachineProvisionedCondition))
+
+	proxmoxClient.EXPECT().StartVM(context.Background(), vm).Return(newTask(), nil).Once()
+
+	result, err := ReconcileVM(context.Background(), machineScope)
+	require.NoError(t, err)
+	require.NotEqual(t, infrav1.VirtualMachineStateReady, result.State)
+	require.Equal(t, infrav1.ProxmoxMachineVirtualMachineProvisionedWaitingForVMPowerUpReason,
+		conditions.GetReason(machineScope.ProxmoxMachine, infrav1.ProxmoxMachineVirtualMachineProvisionedCondition))
+	require.NotNil(t, machineScope.ProxmoxMachine.Status.TaskRef)
+}
