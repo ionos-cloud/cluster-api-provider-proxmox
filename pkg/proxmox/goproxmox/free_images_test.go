@@ -370,6 +370,33 @@ func TestDeleteVM_LogsWhenNoImageIsListed(t *testing.T) {
 	require.Contains(t, logs[0], testDisk)
 }
 
+func TestDeleteVM_KeepsDisksDetachedAfterListing(t *testing.T) {
+	tests := map[string]struct {
+		detached []string
+		removed  []string
+	}{
+		"one disk":  {detached: []string{"scsi0"}, removed: []string{testLocalDisk, testCloudInit}},
+		"all disks": {detached: []string{"scsi0", "scsi1", "ide2"}},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			pve := newFakeProxmox()
+			pve.onRequest = func(request string) {
+				// The first request after the listing.
+				if request == "GET /cluster/replication" {
+					for _, device := range test.detached {
+						delete(pve.config, device)
+					}
+				}
+			}
+
+			// A detached disk is still listed, which must not cause a retry.
+			requireDestroyed(t, pve.client(t))
+			require.Equal(t, test.removed, pve.removals())
+		})
+	}
+}
+
 func TestDeleteVM_FailsForRunningVMWithLockedConfig(t *testing.T) {
 	pve := newFakeProxmox()
 	pve.status["status"] = proxmox.StatusVirtualMachineRunning

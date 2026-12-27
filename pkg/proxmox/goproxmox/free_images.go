@@ -26,6 +26,7 @@ import (
 	"net"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -87,6 +88,13 @@ func (c *APIClient) removeVMImages(ctx context.Context, vm *proxmox.VirtualMachi
 	// Checked last, to keep the time between the check and the removal short.
 	if err := c.checkImagesRemovable(ctx, vm); err != nil {
 		return err
+	}
+
+	// The check reloads the config. A disk detached since the listing must not be removed.
+	volumes = referencedVolumes(vm)
+	images = slices.DeleteFunc(images, func(volid string) bool { return !volumes.Has(volid) })
+	if len(images) == 0 {
+		return errors.New("VM config no longer references the listed images")
 	}
 
 	failures := c.removeImages(ctx, vm.Node, images)
