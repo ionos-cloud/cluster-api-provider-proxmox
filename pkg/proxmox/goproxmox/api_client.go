@@ -217,6 +217,7 @@ NEXT_VM:
 }
 
 // DeleteVM deletes a VM based on the nodeName and vmID.
+// It returns ErrVMStopping or ErrVMImagesRemain while the VM cannot be destroyed yet.
 func (c *APIClient) DeleteVM(ctx context.Context, nodeName string, vmID int64) (*proxmox.Task, error) {
 	// A vmID can not be lower than 100.
 	// If the provided vmID is lower (like -1 in issue #31), just error out without calling the API.
@@ -246,9 +247,19 @@ func (c *APIClient) DeleteVM(ctx context.Context, nodeName string, vmID int64) (
 	}
 
 	if vm.IsRunning() {
+		// Proxmox accepts the stop of a locked VM, and only its task fails.
+		if config := vm.VirtualMachineConfig; config != nil && config.Lock != "" {
+			return nil, fmt.Errorf("cannot stop vm id %d: config is locked (%s)", vmID, config.Lock)
+		}
 		if _, err = vm.Stop(ctx); err != nil {
 			return nil, fmt.Errorf("cannot stop vm id %d: %w", vmID, err)
 		}
+		// The stop is asynchronous, and disk images must not be removed under a running VM.
+		return nil, ErrVMStopping
+	}
+
+	if err := c.freeVMImages(ctx, vm); err != nil {
+		return nil, err
 	}
 
 	task, err := vm.Delete(ctx, nil)

@@ -230,6 +230,21 @@ For the Proxmox API user/token you create for CAPMOX, these are the minimum requ
 * In the SDN example, `1234` is the optional VLAN ID if you want to restrict the user to a specific VLAN.
 * CAPMOX needs `PVEDataStoreAdmin` on a storage suitable for ISO images for cloud-init. Create a dedicated storage for this (you can use subdirectories in an existing network share for example).
 * CAPMOX needs `AllocateSpace` permissions on a storage suitable for disc images. This can be shared with other users as it is only accessed indirectly by cloning/deleting VMs.
+* CAPMOX can use `Datastore.Allocate` on the storage for disc images to make sure that no image is left behind when a VM is deleted, see [Disk images of deleted VMs](#disk-images-of-deleted-vms). This is optional. The privilege allows removing any volume on that storage, so only grant it on a storage dedicated to CAPMOX.
+
+### Disk images of deleted VMs
+
+When Proxmox VE destroys a VM and times out on the lock of a storage, it only logs a warning, frees the VMID and leaves the disk image on the storage. To avoid this, CAPMOX removes the disk images of a stopped VM through the storage API before it destroys the VM. It only removes images that are referenced by the VM's config and that the storage lists as owned by the VM's VMID.
+
+If a storage lock times out or a node does not answer, the `ProxmoxMachine` keeps its finalizer and CAPMOX retries the removal. The reason is shown in the message of the `VirtualMachineProvisioned` condition. One attempt takes at most 20 seconds, during which CAPMOX does not process other `ProxmoxMachines`.
+
+CAPMOX leaves the disk images to the destroy, which may leave them behind as described above, if:
+
+* the API token lacks `Datastore.Allocate` on the storage, or removing an image fails for any other reason that a retry does not solve
+* the VM is a template, protected, locked, managed by HA, replicated, or has a running task
+* the disk is only referenced by a snapshot or by a pending change of the VM's config, or holds the saved RAM state of a snapshot
+
+There is no limit on the number of retries. The deletion does not finish as long as a storage stays locked, takes longer than 20 seconds to list its images, or a proxy in front of Proxmox VE answers the storage API requests with an error page. To delete the VM regardless, destroy it in Proxmox VE and check the storage for images that were left behind.
 
 ## Proxmox TLS communication
 
