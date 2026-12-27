@@ -24,4 +24,12 @@ var (
 
 	// ErrTemplateNotFound is returned when a VM template is not found.
 	ErrTemplateNotFound = errors.New("VM template not found")
+
+	// ErrVMStopping is returned by DeleteVM when it had to stop the VM first.
+	// Call it again to continue the deletion.
+	ErrVMStopping = errors.New("VM is being stopped before its deletion")
+
+	// ErrVMImagesRemain is returned by DeleteVM when it kept the VM because
+	// disk images may remain that can still be removed. Call it again to retry.
+	ErrVMImagesRemain = errors.New("VM disk images remain")
 )
